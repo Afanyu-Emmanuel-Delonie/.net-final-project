@@ -1,0 +1,14 @@
+@import "tailwindcss";
+
+:root {
+  --ffms-font-display: var(--font-poppins), "Poppins", "Segoe UI", system-ui, sans-serif;
+  --ffms-font-body: var(--font-inter), "Inter", "Segoe UI", system-ui, sans-serif;
+}
+
+body {
+  font-family: var(--ffms-font-body);
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--ffms-font-display);
+}
