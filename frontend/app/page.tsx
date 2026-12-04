@@ -134,83 +134,66 @@ export default function HomePage() {
         {/* STANDINGS */}
         <section className="section section--white" aria-label="Standings">
           <div className="container-ffms">
-            <div id="standings" className="section__head">
-              <h2>Standings</h2>
-            </div>
-            {relegationZoneSize > 0 && (
-              <ul className="standings-legend">
-                <li>
-                  <span className="standings-legend__swatch standings-legend__swatch--top" />
-                  Top {topZoneSize} · CAF qualification
-                </li>
-                <li>
-                  <span className="standings-legend__swatch standings-legend__swatch--relegation" />
-                  Bottom {relegationZoneSize} · Relegation risk
-                </li>
+            <div id="standings" className="st2-head">
+              <div>
+                <p className="results-head__eyebrow">Rwanda Premier League {s.seasonName}</p>
+                <h2>Standings</h2>
+              </div>
+              <ul className="st2-legend">
+                <li><span className="st2-legend__dot st2-legend__dot--caf" />CAF qualification</li>
+                <li><span className="st2-legend__dot st2-legend__dot--rel" />Relegation</li>
               </ul>
-            )}
-            <div className="table-wrap" role="region" aria-labelledby="standings" tabIndex={0}>
-              <table className="standings">
-                <caption className="visually-hidden">
-                  Rwanda Premier League {s.seasonName} standings, all {standings.length} clubs
-                </caption>
-                <thead>
-                  <tr>
-                    <th scope="col"><abbr title="Position">#</abbr></th>
-                    <th scope="col" className="standings__club">Club</th>
-                    <th scope="col"><abbr title="Played">P</abbr></th>
-                    <th scope="col"><abbr title="Won">W</abbr></th>
-                    <th scope="col"><abbr title="Drawn">D</abbr></th>
-                    <th scope="col"><abbr title="Lost">L</abbr></th>
-                    <th scope="col" className="hide-sm"><abbr title="Goals for">GF</abbr></th>
-                    <th scope="col" className="hide-sm"><abbr title="Goals against">GA</abbr></th>
-                    <th scope="col"><abbr title="Goal difference">GD</abbr></th>
-                    <th scope="col"><abbr title="Points">Pts</abbr></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {standings.map((row, i) => {
-                    const isTopZone = i < topZoneSize;
-                    const isRelegationZone = relegationZoneSize > 0 && i >= relegationStart;
+            </div>
 
-                    return (
-                      <React.Fragment key={row.club.shortCode}>
-                        {topZoneSize > 0 && i === topZoneSize && (
-                          <tr className="standings__divider">
-                            <td colSpan={10}>Continental qualification</td>
-                          </tr>
-                        )}
-                        {relegationZoneSize > 0 && i === relegationStart && i !== topZoneSize && (
-                          <tr className="standings__divider standings__divider--relegation">
-                            <td colSpan={10}>Relegation zone</td>
-                          </tr>
-                        )}
-                        <tr
-                          className={`${isTopZone ? "zone-top" : isRelegationZone ? "zone-relegation" : ""} ${
-                            row.position === 1 ? "is-leader" : ""
-                          }`.trim()}
-                        >
-                          <td>{row.position}</td>
-                          <th scope="row" className="standings__club">
-                            <span className="club-cell">
-                              <Crest code={row.club.shortCode} />
-                              {row.club.name}
-                            </span>
-                          </th>
-                          <td>{row.played}</td>
-                          <td>{row.won}</td>
-                          <td>{row.drawn}</td>
-                          <td>{row.lost}</td>
-                          <td className="hide-sm">{row.goalsFor}</td>
-                          <td className="hide-sm">{row.goalsAgainst}</td>
-                          <td>{row.goalDifference > 0 ? `+${row.goalDifference}` : row.goalDifference}</td>
-                          <td className="standings__pts">{row.points}</td>
-                        </tr>
-                      </React.Fragment>
-                    );
-                  })}
-                </tbody>
-              </table>
+            <div className="st2-wrap">
+              {/* column header */}
+              <div className="st2-cols">
+                <span className="st2-cols__pos">#</span>
+                <span className="st2-cols__club">Club</span>
+                <span><abbr title="Played">P</abbr></span>
+                <span><abbr title="Won">W</abbr></span>
+                <span><abbr title="Drawn">D</abbr></span>
+                <span><abbr title="Lost">L</abbr></span>
+                <span className="st2-hide-sm"><abbr title="Goals For">GF</abbr></span>
+                <span className="st2-hide-sm"><abbr title="Goals Against">GA</abbr></span>
+                <span><abbr title="Goal Difference">GD</abbr></span>
+                <span className="st2-cols__pts"><abbr title="Points">Pts</abbr></span>
+              </div>
+
+              {standings.map((row, i) => {
+                const isTop = i < topZoneSize;
+                const isRel = relegationZoneSize > 0 && i >= relegationStart;
+                const zoneClass = isTop ? "st2-row--caf" : isRel ? "st2-row--rel" : "";
+
+                return (
+                  <React.Fragment key={row.club.shortCode}>
+                    {i === topZoneSize && (
+                      <div className="st2-divider">Continental qualification zone above</div>
+                    )}
+                    {relegationZoneSize > 0 && i === relegationStart && i !== topZoneSize && (
+                      <div className="st2-divider st2-divider--rel">Relegation zone below</div>
+                    )}
+                    <div className={`st2-row ${zoneClass} ${row.position === 1 ? "st2-row--leader" : ""}`}>
+                      <span className="st2-row__pos">{row.position}</span>
+                      <span className="st2-row__club">
+                        <Crest code={row.club.shortCode} />
+                        <span className="st2-row__name">{row.club.name}</span>
+                        <span className="st2-row__code">{row.club.shortCode}</span>
+                      </span>
+                      <span>{row.played}</span>
+                      <span>{row.won}</span>
+                      <span>{row.drawn}</span>
+                      <span>{row.lost}</span>
+                      <span className="st2-hide-sm">{row.goalsFor}</span>
+                      <span className="st2-hide-sm">{row.goalsAgainst}</span>
+                      <span className={row.goalDifference > 0 ? "st2-gd--pos" : row.goalDifference < 0 ? "st2-gd--neg" : ""}>
+                        {row.goalDifference > 0 ? `+${row.goalDifference}` : row.goalDifference}
+                      </span>
+                      <span className="st2-row__pts">{row.points}</span>
+                    </div>
+                  </React.Fragment>
+                );
+              })}
             </div>
           </div>
         </section>
