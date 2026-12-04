@@ -1,14 +1,21 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 
 export function Header() {
   const [navOpen, setNavOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 10);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   return (
-    <header className="site-header" id="siteHeader">
+    <header className={`site-header${scrolled ? " is-scrolled" : ""}`} id="siteHeader">
       <div className="container-ffms site-header__inner">
         <Link href="/" className="brand" aria-label="FFMS home">
           <Image src="/image/logo-mark.svg" alt="" width={34} height={39} priority />
