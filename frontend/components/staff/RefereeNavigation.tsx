@@ -3,6 +3,14 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import {
+  IconDashboard,
+  IconList,
+  IconUserPlus,
+  IconCalendar,
+  IconExternalLink,
+  IconLogOut,
+} from "@/components/staff/icons";
 
 export function RefereeNavigation({ onItemClick }: { onItemClick?: () => void }) {
   const pathname = usePathname();
@@ -20,7 +28,7 @@ export function RefereeNavigation({ onItemClick }: { onItemClick?: () => void })
           aria-current={isActive("/referee-manager/dashboard") ? "page" : undefined}
           onClick={onItemClick}
         >
-          <span aria-hidden="true">▦</span>
+          <IconDashboard />
           <span>Dashboard</span>
         </Link>
       </div>
@@ -32,7 +40,7 @@ export function RefereeNavigation({ onItemClick }: { onItemClick?: () => void })
           aria-current={isActive("/referee-manager/roster") ? "page" : undefined}
           onClick={onItemClick}
         >
-          <span aria-hidden="true">☷</span>
+          <IconList />
           <span>Referee roster</span>
         </Link>
         <Link
@@ -41,7 +49,7 @@ export function RefereeNavigation({ onItemClick }: { onItemClick?: () => void })
           aria-current={isActive("/referee-manager/register") ? "page" : undefined}
           onClick={onItemClick}
         >
-          <span aria-hidden="true">＋</span>
+          <IconUserPlus />
           <span>Register a referee</span>
         </Link>
       </div>
@@ -53,18 +61,18 @@ export function RefereeNavigation({ onItemClick }: { onItemClick?: () => void })
           aria-current={isActive("/referee-manager/availability") ? "page" : undefined}
           onClick={onItemClick}
         >
-          <span aria-hidden="true">▤</span>
+          <IconCalendar />
           <span>Availability</span>
         </Link>
       </div>
 
       <div className="staff-nav__footer">
         <Link className="staff-nav__link" href="/" onClick={onItemClick}>
-          <span aria-hidden="true">↩</span>
+          <IconExternalLink />
           <span>View public site</span>
         </Link>
         <Link className="staff-nav__link" href="/account/login" onClick={onItemClick}>
-          <span aria-hidden="true">→</span>
+          <IconLogOut />
           <span>Sign out</span>
         </Link>
       </div>

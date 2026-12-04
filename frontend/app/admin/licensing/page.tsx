@@ -5,9 +5,44 @@ import { StaffShell } from "@/components/staff/StaffShell";
 import { AdminNavigation } from "@/components/staff/AdminNavigation";
 import { demoAdminWorkspace } from "@/lib/services/adminWorkspaceService";
 import { ClubLicense } from "@/types";
+import { IconAlertTriangle, IconCheck, IconX } from "@/components/staff/icons";
+
+function CheckBadge({ ok, labelYes, labelNo }: { ok: boolean; labelYes: string; labelNo: string }) {
+  const label = ok ? labelYes : labelNo;
+  return (
+    <span
+      className={`inline-flex w-6 h-6 flex-none items-center justify-center rounded-full text-white ${
+        ok ? "bg-emerald-500" : "bg-red-500"
+      }`}
+      title={label}
+      aria-label={label}
+    >
+      {ok ? <IconCheck size={13} /> : <IconX size={13} />}
+    </span>
+  );
+}
+
+function StatusPill({ status }: { status: ClubLicense["status"] }) {
+  const styles: Record<ClubLicense["status"], string> = {
+    Licensed: "bg-emerald-50 text-emerald-700",
+    "Licensed with fine": "bg-amber-50 text-amber-700",
+    Rejected: "bg-red-50 text-red-700",
+    Pending: "bg-slate-100 text-slate-600",
+  };
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${styles[status]}`}
+    >
+      <span className="w-1.5 h-1.5 flex-none rounded-full bg-current" />
+      {status}
+    </span>
+  );
+}
 
 export default function LicensingPage() {
   const [licenses, setLicenses] = useState<ClubLicense[]>(demoAdminWorkspace.licenses);
+  const [rejectTarget, setRejectTarget] = useState<{ id: string; club: string } | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
 
   const handleGrant = (id: string) => {
     setLicenses((prev) =>
@@ -21,10 +56,24 @@ export default function LicensingPage() {
     );
   };
 
-  const handleReject = (id: string) => {
+  const openRejectModal = (id: string, club: string) => {
+    setRejectTarget({ id, club });
+    setRejectReason("");
+  };
+
+  const closeRejectModal = () => {
+    setRejectTarget(null);
+    setRejectReason("");
+  };
+
+  const confirmReject = () => {
+    if (!rejectTarget || !rejectReason.trim()) return;
     setLicenses((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, status: "Rejected" } : c))
+      prev.map((c) =>
+        c.id === rejectTarget.id ? { ...c, status: "Rejected", rejectionReason: rejectReason.trim() } : c
+      )
     );
+    closeRejectModal();
   };
 
   return (
@@ -45,99 +94,151 @@ export default function LicensingPage() {
       </div>
 
       <section className="staff-card">
-        <div className="staff-table-wrap">
-          <table className="table staff-table">
-            <thead>
-              <tr>
-                <th scope="col">Club</th>
-                <th scope="col">Season</th>
-                <th scope="col">Submitted</th>
-                <th scope="col">Ground Cert</th>
-                <th scope="col">Financials</th>
-                <th scope="col">Insurance</th>
-                <th scope="col">Inspection</th>
-                <th scope="col">Status</th>
-                <th scope="col">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {licenses.map((lic) => {
-                const statusClass =
-                  lic.status === "Licensed"
-                    ? "staff-status--approved"
-                    : lic.status === "Licensed with fine"
-                    ? "staff-status--warn"
-                    : lic.status === "Rejected"
-                    ? "staff-status--rejected"
-                    : "staff-status--pending";
-
-                return (
-                  <tr key={lic.id}>
-                    <th scope="row">
-                      <strong>{lic.club}</strong>
-                      {lic.fineRwf && (
-                        <small className="d-block text-warning font-monospace">
-                          Fine: {lic.fineRwf.toLocaleString()} RWF
-                        </small>
-                      )}
-                    </th>
-                    <td>{lic.season}</td>
-                    <td>{lic.submitted}</td>
-                    <td>
-                      <span className={lic.hasGroundCert ? "text-success" : "text-danger"}>
-                        {lic.hasGroundCert ? "✓ Verified" : "✗ Missing"}
-                      </span>
-                    </td>
-                    <td>
-                      <span className={lic.hasFinancials ? "text-success" : "text-danger"}>
-                        {lic.hasFinancials ? "✓ Verified" : "✗ Missing"}
-                      </span>
-                    </td>
-                    <td>
-                      <span className={lic.hasInsurance ? "text-success" : "text-danger"}>
-                        {lic.hasInsurance ? "✓ Verified" : "✗ Missing"}
-                      </span>
-                    </td>
-                    <td>
-                      <span className={lic.hasInspection ? "text-success" : "text-danger"}>
-                        {lic.hasInspection ? "✓ Passed" : "✗ Failed"}
-                      </span>
-                    </td>
-                    <td>
-                      <span className={`staff-status ${statusClass}`}>{lic.status}</span>
-                    </td>
-                    <td>
-                      <div className="d-flex flex-wrap gap-1">
+        {/* Instructions */}
+        <div className="flex flex-wrap items-center gap-6 px-4 py-3 border-b border-slate-100 bg-slate-50 text-xs text-slate-500">
+          <span className="font-semibold text-slate-600 uppercase tracking-wide">How to review:</span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center justify-center w-6 h-6 rounded-full border border-emerald-300 text-emerald-600"><IconCheck size={13} /></span>
+            Grant licence
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center justify-center w-6 h-6 rounded-full border border-amber-300 text-amber-500"><IconAlertTriangle size={13} /></span>
+            Licence with fine
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center justify-center w-6 h-6 rounded-full border border-red-300 text-red-500"><IconX size={13} /></span>
+            Reject application
+          </span>
+          <span className="ml-auto italic">Hover the check icons in the Checks column for details.</span>
+        </div>
+        <table className="w-full text-sm border-collapse">
+          <thead>
+            <tr>
+              <th scope="col" className="bg-white border-y border-slate-200 py-3 px-4 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">Club</th>
+              <th scope="col" className="bg-white border-y border-slate-200 py-3 px-4 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">Season</th>
+              <th scope="col" className="bg-white border-y border-slate-200 py-3 px-4 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">Submitted</th>
+              <th scope="col" className="bg-white border-y border-slate-200 py-3 px-4 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">Checks</th>
+              <th scope="col" className="bg-white border-y border-slate-200 py-3 px-4 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">Status</th>
+              <th scope="col" className="bg-white border-y border-slate-200 py-3 px-4 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {licenses.map((lic) => {
+              return (
+                <tr key={lic.id} className="border-b border-slate-200">
+                  <th scope="row" className="bg-white border-y border-slate-200 py-4 px-4 font-normal text-left">
+                    <span className="font-semibold text-slate-800">{lic.club}</span>
+                    {lic.fineRwf && (
+                      <small className="block text-amber-600 font-mono text-xs mt-0.5">
+                        Fine: {lic.fineRwf.toLocaleString()} RWF
+                      </small>
+                    )}
+                  </th>
+                  <td className="bg-white border-y border-slate-200 py-4 px-4 text-slate-700">{lic.season}</td>
+                  <td className="bg-white border-y border-slate-200 py-4 px-4 text-slate-700">{lic.submitted}</td>
+                  <td className="bg-white border-y border-slate-200 py-4 px-4">
+                    <div className="flex items-center gap-2">
+                      <CheckBadge ok={lic.hasGroundCert} labelYes="Ground cert verified" labelNo="Ground cert missing" />
+                      <CheckBadge ok={lic.hasFinancials} labelYes="Financials verified" labelNo="Financials missing" />
+                      <CheckBadge ok={lic.hasInsurance} labelYes="Insurance verified" labelNo="Insurance missing" />
+                      <CheckBadge ok={lic.hasInspection} labelYes="Inspection passed" labelNo="Inspection failed" />
+                    </div>
+                  </td>
+                  <td className="bg-white border-y border-slate-200 py-4 px-4">
+                    <StatusPill status={lic.status} />
+                  </td>
+                  <td className="bg-white border-y border-slate-200 py-4 px-4">
+                    {lic.status === "Pending" ? (
+                      <div className="inline-flex items-center gap-2">
                         <button
                           type="button"
-                          className="btn btn-sm btn-primary"
+                          className="inline-flex w-8 h-8 items-center justify-center rounded-full border border-emerald-300 text-emerald-600 transition-colors hover:border-emerald-500 hover:bg-emerald-500 hover:text-white"
                           onClick={() => handleGrant(lic.id)}
+                          title="License"
+                          aria-label="License"
                         >
-                          License
+                          <IconCheck size={16} />
                         </button>
                         <button
                           type="button"
-                          className="btn btn-sm btn-outline-warning"
+                          className="inline-flex w-8 h-8 items-center justify-center rounded-full border border-amber-300 text-amber-500 transition-colors hover:border-amber-500 hover:bg-amber-500 hover:text-white"
                           onClick={() => handleGrantWithFine(lic.id)}
+                          title="License with fine"
+                          aria-label="License with fine"
                         >
-                          With Fine
+                          <IconAlertTriangle size={16} />
                         </button>
                         <button
                           type="button"
-                          className="btn btn-sm btn-outline-danger"
-                          onClick={() => handleReject(lic.id)}
+                          className="inline-flex w-8 h-8 items-center justify-center rounded-full border border-red-300 text-red-500 transition-colors hover:border-red-500 hover:bg-red-500 hover:text-white"
+                          onClick={() => openRejectModal(lic.id, lic.club)}
+                          title="Reject"
+                          aria-label="Reject"
                         >
-                          Reject
+                          <IconX size={16} />
                         </button>
                       </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                    ) : lic.status === "Rejected" && lic.rejectionReason ? (
+                      <span className="text-xs text-slate-400" title={lic.rejectionReason}>
+                        Rejected · {lic.rejectionReason}
+                      </span>
+                    ) : (
+                      <span className="text-xs text-slate-400">Completed</span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </section>
+
+      {rejectTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          onClick={closeRejectModal}
+        >
+          <div
+            className="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reject-modal-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 id="reject-modal-title" className="mb-1 text-base font-semibold text-slate-800">
+              Reject {rejectTarget.club}
+            </h3>
+            <p className="mb-3 text-sm text-slate-500">
+              Enter a reason for this rejection. It will be shown to the club.
+            </p>
+            <textarea
+              className="w-full resize-y rounded-md border border-slate-300 p-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-400"
+              rows={3}
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              placeholder="e.g. Ground certificate expired"
+              autoFocus
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50"
+                onClick={closeRejectModal}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="rounded-md bg-red-600 px-3 py-1.5 text-sm text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
+                disabled={!rejectReason.trim()}
+                onClick={confirmReject}
+              >
+                Reject
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </StaffShell>
   );
 }

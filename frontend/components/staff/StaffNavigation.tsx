@@ -3,6 +3,15 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import {
+  IconDashboard,
+  IconBuilding,
+  IconUser,
+  IconSwap,
+  IconClipboard,
+  IconExternalLink,
+  IconLogOut,
+} from "@/components/staff/icons";
 
 export function StaffNavigation({ onItemClick }: { onItemClick?: () => void }) {
   const pathname = usePathname();
@@ -20,7 +29,7 @@ export function StaffNavigation({ onItemClick }: { onItemClick?: () => void }) {
           aria-current={isActive("/staff/dashboard") ? "page" : undefined}
           onClick={onItemClick}
         >
-          <span aria-hidden="true">▦</span>
+          <IconDashboard />
           <span>Dashboard</span>
         </Link>
       </div>
@@ -32,7 +41,7 @@ export function StaffNavigation({ onItemClick }: { onItemClick?: () => void }) {
           aria-current={isActive("/staff/clubs") ? "page" : undefined}
           onClick={onItemClick}
         >
-          <span aria-hidden="true">◉</span>
+          <IconBuilding />
           <span>Clubs</span>
         </Link>
         <Link
@@ -41,7 +50,7 @@ export function StaffNavigation({ onItemClick }: { onItemClick?: () => void }) {
           aria-current={isActive("/staff/players/register") ? "page" : undefined}
           onClick={onItemClick}
         >
-          <span aria-hidden="true">♙</span>
+          <IconUser />
           <span>Players</span>
         </Link>
         <Link
@@ -50,7 +59,7 @@ export function StaffNavigation({ onItemClick }: { onItemClick?: () => void }) {
           aria-current={isActive("/staff/transfers") ? "page" : undefined}
           onClick={onItemClick}
         >
-          <span aria-hidden="true">⇄</span>
+          <IconSwap />
           <span>Transfers</span>
           <span className="staff-nav__count">4</span>
         </Link>
@@ -60,18 +69,18 @@ export function StaffNavigation({ onItemClick }: { onItemClick?: () => void }) {
           aria-current={isActive("/staff/matches/result") ? "page" : undefined}
           onClick={onItemClick}
         >
-          <span aria-hidden="true">▣</span>
+          <IconClipboard />
           <span>Matches</span>
         </Link>
       </div>
 
       <div className="staff-nav__footer">
         <Link className="staff-nav__link" href="/" onClick={onItemClick}>
-          <span aria-hidden="true">↩</span>
+          <IconExternalLink />
           <span>View public site</span>
         </Link>
         <Link className="staff-nav__link" href="/account/login" onClick={onItemClick}>
-          <span aria-hidden="true">→</span>
+          <IconLogOut />
           <span>Sign out</span>
         </Link>
       </div>

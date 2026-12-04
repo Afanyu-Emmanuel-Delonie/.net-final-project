@@ -163,6 +163,17 @@
         color: var(--ffms-white);
     }
 
+.btn-ffms-outline-danger {
+    border-color: var(--ffms-red);
+    color: var(--ffms-red);
+    background: transparent;
+}
+
+    .btn-ffms-outline-danger:hover {
+        background: var(--ffms-red);
+        color: var(--ffms-white);
+    }
+
 :focus-visible {
     outline: 3px solid var(--ffms-sky-ink);
     outline-offset: 3px;

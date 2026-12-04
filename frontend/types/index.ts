@@ -57,6 +57,7 @@ export interface PlayerRegistration {
   hasMedical: boolean;
   hasInsurance: boolean;
   feePaid: boolean | null;
+  rejectionReason?: string | null;
 }
 
 export interface TransferRequest {
@@ -71,6 +72,7 @@ export interface TransferRequest {
   clubLoanCount: number;
   sameClubLoanCount: number;
   loanMonths: number | null;
+  rejectionReason?: string | null;
 }
 
 export interface ClubLicense {

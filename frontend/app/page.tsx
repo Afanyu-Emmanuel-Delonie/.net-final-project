@@ -19,6 +19,7 @@ export default function HomePage() {
         {/* HERO */}
         <section className="hero" aria-labelledby="hero-title">
           <div className="hero__photo" aria-hidden="true" style={{ backgroundImage: "url('/image/hero-amahoro.jpg')" }} />
+          <div className="hero__overlay" aria-hidden="true" />
           <div className="container-ffms hero__inner">
             <p className="hero__season">
               Rwanda Premier League {s.seasonName} · after matchday {s.matchdayPlayed}
@@ -133,152 +134,150 @@ export default function HomePage() {
         {/* STANDINGS */}
         <section className="section section--white" aria-label="Standings">
           <div className="container-ffms">
-            <div id="standings" className="section__head">
-              <h2>Standings</h2>
-            </div>
-            {relegationZoneSize > 0 && (
-              <ul className="standings-legend">
-                <li>
-                  <span className="standings-legend__swatch standings-legend__swatch--top" />
-                  Top {topZoneSize} · CAF qualification
-                </li>
-                <li>
-                  <span className="standings-legend__swatch standings-legend__swatch--relegation" />
-                  Bottom {relegationZoneSize} · Relegation risk
-                </li>
+            <div id="standings" className="st2-head">
+              <div>
+                <p className="results-head__eyebrow">Rwanda Premier League {s.seasonName}</p>
+                <h2>Standings</h2>
+              </div>
+              <ul className="st2-legend">
+                <li><span className="st2-legend__dot st2-legend__dot--caf" />CAF qualification</li>
+                <li><span className="st2-legend__dot st2-legend__dot--rel" />Relegation</li>
               </ul>
-            )}
-            <div className="table-wrap" role="region" aria-labelledby="standings" tabIndex={0}>
-              <table className="standings">
-                <caption className="visually-hidden">
-                  Rwanda Premier League {s.seasonName} standings, all {standings.length} clubs
-                </caption>
-                <thead>
-                  <tr>
-                    <th scope="col"><abbr title="Position">#</abbr></th>
-                    <th scope="col" className="standings__club">Club</th>
-                    <th scope="col"><abbr title="Played">P</abbr></th>
-                    <th scope="col"><abbr title="Won">W</abbr></th>
-                    <th scope="col"><abbr title="Drawn">D</abbr></th>
-                    <th scope="col"><abbr title="Lost">L</abbr></th>
-                    <th scope="col" className="hide-sm"><abbr title="Goals for">GF</abbr></th>
-                    <th scope="col" className="hide-sm"><abbr title="Goals against">GA</abbr></th>
-                    <th scope="col"><abbr title="Goal difference">GD</abbr></th>
-                    <th scope="col"><abbr title="Points">Pts</abbr></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {standings.map((row, i) => {
-                    const isTopZone = i < topZoneSize;
-                    const isRelegationZone = relegationZoneSize > 0 && i >= relegationStart;
+            </div>
 
-                    return (
-                      <React.Fragment key={row.club.shortCode}>
-                        {topZoneSize > 0 && i === topZoneSize && (
-                          <tr className="standings__divider">
-                            <td colSpan={10}>Continental qualification</td>
-                          </tr>
-                        )}
-                        {relegationZoneSize > 0 && i === relegationStart && i !== topZoneSize && (
-                          <tr className="standings__divider standings__divider--relegation">
-                            <td colSpan={10}>Relegation zone</td>
-                          </tr>
-                        )}
-                        <tr
-                          className={`${isTopZone ? "zone-top" : isRelegationZone ? "zone-relegation" : ""} ${
-                            row.position === 1 ? "is-leader" : ""
-                          }`.trim()}
-                        >
-                          <td>{row.position}</td>
-                          <th scope="row" className="standings__club">
-                            <span className="club-cell">
-                              <Crest code={row.club.shortCode} />
-                              {row.club.name}
-                            </span>
-                          </th>
-                          <td>{row.played}</td>
-                          <td>{row.won}</td>
-                          <td>{row.drawn}</td>
-                          <td>{row.lost}</td>
-                          <td className="hide-sm">{row.goalsFor}</td>
-                          <td className="hide-sm">{row.goalsAgainst}</td>
-                          <td>{row.goalDifference > 0 ? `+${row.goalDifference}` : row.goalDifference}</td>
-                          <td className="standings__pts">{row.points}</td>
-                        </tr>
-                      </React.Fragment>
-                    );
-                  })}
-                </tbody>
-              </table>
+            <div className="st2-wrap">
+              {/* column header */}
+              <div className="st2-cols">
+                <span className="st2-cols__pos">#</span>
+                <span className="st2-cols__club">Club</span>
+                <span><abbr title="Played">P</abbr></span>
+                <span><abbr title="Won">W</abbr></span>
+                <span><abbr title="Drawn">D</abbr></span>
+                <span><abbr title="Lost">L</abbr></span>
+                <span className="st2-hide-sm"><abbr title="Goals For">GF</abbr></span>
+                <span className="st2-hide-sm"><abbr title="Goals Against">GA</abbr></span>
+                <span><abbr title="Goal Difference">GD</abbr></span>
+                <span className="st2-cols__pts"><abbr title="Points">Pts</abbr></span>
+              </div>
+
+              {standings.map((row, i) => {
+                const isTop = i < topZoneSize;
+                const isRel = relegationZoneSize > 0 && i >= relegationStart;
+                const zoneClass = isTop ? "st2-row--caf" : isRel ? "st2-row--rel" : "";
+
+                return (
+                  <React.Fragment key={row.club.shortCode}>
+                    {i === topZoneSize && (
+                      <div className="st2-divider">Continental qualification zone above</div>
+                    )}
+                    {relegationZoneSize > 0 && i === relegationStart && i !== topZoneSize && (
+                      <div className="st2-divider st2-divider--rel">Relegation zone below</div>
+                    )}
+                    <div className={`st2-row ${zoneClass} ${row.position === 1 ? "st2-row--leader" : ""}`}>
+                      <span className="st2-row__pos">{row.position}</span>
+                      <span className="st2-row__club">
+                        <Crest code={row.club.shortCode} />
+                        <span className="st2-row__name">{row.club.name}</span>
+                        <span className="st2-row__code">{row.club.shortCode}</span>
+                      </span>
+                      <span>{row.played}</span>
+                      <span>{row.won}</span>
+                      <span>{row.drawn}</span>
+                      <span>{row.lost}</span>
+                      <span className="st2-hide-sm">{row.goalsFor}</span>
+                      <span className="st2-hide-sm">{row.goalsAgainst}</span>
+                      <span className={row.goalDifference > 0 ? "st2-gd--pos" : row.goalDifference < 0 ? "st2-gd--neg" : ""}>
+                        {row.goalDifference > 0 ? `+${row.goalDifference}` : row.goalDifference}
+                      </span>
+                      <span className="st2-row__pts">{row.points}</span>
+                    </div>
+                  </React.Fragment>
+                );
+              })}
             </div>
           </div>
         </section>
 
-        {/* ROLES / HOW FFMS WORKS */}
-        <section className="section" aria-labelledby="roles-title">
+        {/* HOW FFMS WORKS */}
+        <section className="py-20 bg-white" aria-labelledby="roles-title">
           <div className="container-ffms">
-            <div className="roles-intro">
-              <p className="results-head__eyebrow">How FFMS works</p>
-              <h2 id="roles-title">One system for everyone who runs the season</h2>
-              <p>
-                Each role signs in and sees only its own work. A club can&apos;t approve its own transfer, and a referee
-                can&apos;t edit the table.
+
+            {/* intro */}
+            <div className="max-w-2xl mx-auto text-center mb-14">
+              <span className="inline-block mb-3 px-3 py-1 rounded-full bg-green-100 text-green-700 text-xs font-bold uppercase tracking-widest">
+                How it works
+              </span>
+              <h2 id="roles-title" className="text-3xl  font-extrabold text-slate-900 leading-tight mb-3">
+                Whole season managed in one place
+              </h2>
+              <p className="text-slate-500 text-base leading-relaxed">
+                Each role sees only its own work. A club can&apos;t approve its own transfer. A referee can&apos;t edit the table.
               </p>
             </div>
-            <ul className="roles" role="list">
-              <li className="role role--green">
-                <span className="role__icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+
+            {/* role cards */}
+            <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8" role="list">
+
+              <li className="relative flex flex-col gap-3 p-6 rounded-xl bg-slate-50 border border-slate-200 hover:-translate-y-1 hover:shadow-lg transition-all duration-150">
+                <span className="absolute top-4 right-5 text-4xl font-extrabold text-slate-200 leading-none select-none">01</span>
+                <span className="grid place-items-center w-11 h-11 rounded-lg bg-green-100 text-green-700">
+                  <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M12 2 20 5v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V5Z" />
                     <path d="m9 12 2 2 4-4" />
                   </svg>
                 </span>
-                <h3>FERWAFA</h3>
-                <p>Licenses clubs, approves player registrations and transfers, and sets the league rules.</p>
+                <h3 className="font-bold text-slate-900 text-base">FERWAFA</h3>
+                <p className="text-slate-500 text-sm leading-relaxed">Licenses clubs, approves registrations &amp; transfers, sets the rules.</p>
               </li>
-              <li className="role role--sky">
-                <span className="role__icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+
+              <li className="relative flex flex-col gap-3 p-6 rounded-xl bg-slate-50 border border-slate-200 hover:-translate-y-1 hover:shadow-lg transition-all duration-150">
+                <span className="absolute top-4 right-5 text-4xl font-extrabold text-slate-200 leading-none select-none">02</span>
+                <span className="grid place-items-center w-11 h-11 rounded-lg bg-sky-100 text-sky-700">
+                  <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M7 4h10v3a5 5 0 0 1-10 0V4Z" />
                     <path d="M7 5H4v1a4 4 0 0 0 4 4" />
                     <path d="M17 5h3v1a4 4 0 0 1-4 4" />
-                    <path d="M12 13v3" />
-                    <path d="M9 20h6" />
+                    <path d="M12 13v3" /><path d="M9 20h6" />
                     <path d="M10 16h4l1 4H9l1-4Z" />
                   </svg>
                 </span>
-                <h3>Rwanda Premier League</h3>
-                <p>Creates the season, schedules fixtures, assigns referees and publishes the table.</p>
+                <h3 className="font-bold text-slate-900 text-base">League</h3>
+                <p className="text-slate-500 text-sm leading-relaxed">Creates the season, schedules fixtures, assigns referees, publishes the table.</p>
               </li>
-              <li className="role role--sun">
-                <span className="role__icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+
+              <li className="relative flex flex-col gap-3 p-6 rounded-xl bg-slate-50 border border-slate-200 hover:-translate-y-1 hover:shadow-lg transition-all duration-150">
+                <span className="absolute top-4 right-5 text-4xl font-extrabold text-slate-200 leading-none select-none">03</span>
+                <span className="grid place-items-center w-11 h-11 rounded-lg bg-yellow-100 text-yellow-700">
+                  <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M8 3 5 6v4h2v10h10V10h2V6l-3-3-3 2-3-2Z" />
                   </svg>
                 </span>
-                <h3>Clubs</h3>
-                <p>Register players, request transfers and loans, and name the squad for each match.</p>
+                <h3 className="font-bold text-slate-900 text-base">Clubs</h3>
+                <p className="text-slate-500 text-sm leading-relaxed">Register players, request transfers &amp; loans, name the squad for each match.</p>
               </li>
-              <li className="role role--ink">
-                <span className="role__icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+
+              <li className="relative flex flex-col gap-3 p-6 rounded-xl bg-slate-50 border border-slate-200 hover:-translate-y-1 hover:shadow-lg transition-all duration-150">
+                <span className="absolute top-4 right-5 text-4xl font-extrabold text-slate-200 leading-none select-none">04</span>
+                <span className="grid place-items-center w-11 h-11 rounded-lg bg-slate-200 text-slate-700">
+                  <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                     <rect x="6" y="3" width="12" height="17" rx="2" transform="rotate(8 12 12)" />
                   </svg>
                 </span>
-                <h3>Referees</h3>
-                <p>Enter the score, goals and cards after the final whistle. The table updates itself.</p>
+                <h3 className="font-bold text-slate-900 text-base">Referees</h3>
+                <p className="text-slate-500 text-sm leading-relaxed">Enter score, goals &amp; cards after the final whistle. Table updates itself.</p>
               </li>
+
             </ul>
 
-            <div className="cta-banner">
-              <div className="cta-banner__copy">
-                <h3>Ready to run matchday?</h3>
-                <p>Staff sign in to register players, approve transfers and publish results.</p>
+            {/* CTA strip */}
+            <div className="flex flex-wrap items-center justify-between gap-4 p-8 rounded-xl bg-gradient-to-r from-[#063F2D] to-[#0B6E4F]">
+              <div>
+                <h3 className="text-white font-bold text-xl mb-1">Ready to run matchday?</h3>
+                <p className="text-white/60 text-sm">Sign in to register players, approve transfers and publish results.</p>
               </div>
-              <Link className="btn-ffms btn-ffms-primary" href="/account/login">
-                Get started
-              </Link>
+              <Link className="btn-ffms btn-ffms-primary" href="/account/login">Get started</Link>
             </div>
+
           </div>
         </section>
       </main>
