@@ -6,6 +6,7 @@ import { StaffShell } from "@/components/staff/StaffShell";
 import { AdminNavigation } from "@/components/staff/AdminNavigation";
 import { demoAdminWorkspace } from "@/lib/services/adminWorkspaceService";
 import { PlayerRegistration, TransferRequest } from "@/types";
+import { IconCheck, IconX } from "@/components/staff/icons";
 
 function ApprovalsContent() {
   const searchParams = useSearchParams();
@@ -237,14 +238,17 @@ function ApprovalsContent() {
                       <td>{r.waiting}</td>
                       <td>
                         <div className="d-flex flex-column gap-1 small">
-                          <span className={r.hasContract ? "text-success" : "text-danger"}>
-                            {r.hasContract ? "✓ Contract" : "✗ No contract"}
+                          <span className={`d-inline-flex align-items-center gap-1 ${r.hasContract ? "text-success" : "text-danger"}`}>
+                            {r.hasContract ? <IconCheck size={14} /> : <IconX size={14} />}
+                            {r.hasContract ? "Contract" : "No contract"}
                           </span>
-                          <span className={r.hasMedical ? "text-success" : "text-danger"}>
-                            {r.hasMedical ? "✓ Medical" : "✗ No medical"}
+                          <span className={`d-inline-flex align-items-center gap-1 ${r.hasMedical ? "text-success" : "text-danger"}`}>
+                            {r.hasMedical ? <IconCheck size={14} /> : <IconX size={14} />}
+                            {r.hasMedical ? "Medical" : "No medical"}
                           </span>
-                          <span className={r.hasInsurance ? "text-success" : "text-danger"}>
-                            {r.hasInsurance ? "✓ Insurance" : "✗ No insurance"}
+                          <span className={`d-inline-flex align-items-center gap-1 ${r.hasInsurance ? "text-success" : "text-danger"}`}>
+                            {r.hasInsurance ? <IconCheck size={14} /> : <IconX size={14} />}
+                            {r.hasInsurance ? "Insurance" : "No insurance"}
                           </span>
                         </div>
                       </td>

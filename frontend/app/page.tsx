@@ -198,71 +198,86 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* ROLES / HOW FFMS WORKS */}
-        <section className="section" aria-labelledby="roles-title">
+        {/* HOW FFMS WORKS */}
+        <section className="py-20 bg-white" aria-labelledby="roles-title">
           <div className="container-ffms">
-            <div className="roles-intro">
-              <p className="results-head__eyebrow">How FFMS works</p>
-              <h2 id="roles-title">One system for everyone who runs the season</h2>
-              <p>
-                Each role signs in and sees only its own work. A club can&apos;t approve its own transfer, and a referee
-                can&apos;t edit the table.
+
+            {/* intro */}
+            <div className="max-w-2xl mx-auto text-center mb-14">
+              <span className="inline-block mb-3 px-3 py-1 rounded-full bg-green-100 text-green-700 text-xs font-bold uppercase tracking-widest">
+                How it works
+              </span>
+              <h2 id="roles-title" className="text-3xl  font-extrabold text-slate-900 leading-tight mb-3">
+                Whole season managed in one place
+              </h2>
+              <p className="text-slate-500 text-base leading-relaxed">
+                Each role sees only its own work. A club can&apos;t approve its own transfer. A referee can&apos;t edit the table.
               </p>
             </div>
-            <ul className="roles" role="list">
-              <li className="role role--green">
-                <span className="role__icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+
+            {/* role cards */}
+            <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8" role="list">
+
+              <li className="relative flex flex-col gap-3 p-6 rounded-xl bg-slate-50 border border-slate-200 hover:-translate-y-1 hover:shadow-lg transition-all duration-150">
+                <span className="absolute top-4 right-5 text-4xl font-extrabold text-slate-200 leading-none select-none">01</span>
+                <span className="grid place-items-center w-11 h-11 rounded-lg bg-green-100 text-green-700">
+                  <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M12 2 20 5v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V5Z" />
                     <path d="m9 12 2 2 4-4" />
                   </svg>
                 </span>
-                <h3>FERWAFA</h3>
-                <p>Licenses clubs, approves player registrations and transfers, and sets the league rules.</p>
+                <h3 className="font-bold text-slate-900 text-base">FERWAFA</h3>
+                <p className="text-slate-500 text-sm leading-relaxed">Licenses clubs, approves registrations &amp; transfers, sets the rules.</p>
               </li>
-              <li className="role role--sky">
-                <span className="role__icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+
+              <li className="relative flex flex-col gap-3 p-6 rounded-xl bg-slate-50 border border-slate-200 hover:-translate-y-1 hover:shadow-lg transition-all duration-150">
+                <span className="absolute top-4 right-5 text-4xl font-extrabold text-slate-200 leading-none select-none">02</span>
+                <span className="grid place-items-center w-11 h-11 rounded-lg bg-sky-100 text-sky-700">
+                  <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M7 4h10v3a5 5 0 0 1-10 0V4Z" />
                     <path d="M7 5H4v1a4 4 0 0 0 4 4" />
                     <path d="M17 5h3v1a4 4 0 0 1-4 4" />
-                    <path d="M12 13v3" />
-                    <path d="M9 20h6" />
+                    <path d="M12 13v3" /><path d="M9 20h6" />
                     <path d="M10 16h4l1 4H9l1-4Z" />
                   </svg>
                 </span>
-                <h3>Rwanda Premier League</h3>
-                <p>Creates the season, schedules fixtures, assigns referees and publishes the table.</p>
+                <h3 className="font-bold text-slate-900 text-base">League</h3>
+                <p className="text-slate-500 text-sm leading-relaxed">Creates the season, schedules fixtures, assigns referees, publishes the table.</p>
               </li>
-              <li className="role role--sun">
-                <span className="role__icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+
+              <li className="relative flex flex-col gap-3 p-6 rounded-xl bg-slate-50 border border-slate-200 hover:-translate-y-1 hover:shadow-lg transition-all duration-150">
+                <span className="absolute top-4 right-5 text-4xl font-extrabold text-slate-200 leading-none select-none">03</span>
+                <span className="grid place-items-center w-11 h-11 rounded-lg bg-yellow-100 text-yellow-700">
+                  <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M8 3 5 6v4h2v10h10V10h2V6l-3-3-3 2-3-2Z" />
                   </svg>
                 </span>
-                <h3>Clubs</h3>
-                <p>Register players, request transfers and loans, and name the squad for each match.</p>
+                <h3 className="font-bold text-slate-900 text-base">Clubs</h3>
+                <p className="text-slate-500 text-sm leading-relaxed">Register players, request transfers &amp; loans, name the squad for each match.</p>
               </li>
-              <li className="role role--ink">
-                <span className="role__icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+
+              <li className="relative flex flex-col gap-3 p-6 rounded-xl bg-slate-50 border border-slate-200 hover:-translate-y-1 hover:shadow-lg transition-all duration-150">
+                <span className="absolute top-4 right-5 text-4xl font-extrabold text-slate-200 leading-none select-none">04</span>
+                <span className="grid place-items-center w-11 h-11 rounded-lg bg-slate-200 text-slate-700">
+                  <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                     <rect x="6" y="3" width="12" height="17" rx="2" transform="rotate(8 12 12)" />
                   </svg>
                 </span>
-                <h3>Referees</h3>
-                <p>Enter the score, goals and cards after the final whistle. The table updates itself.</p>
+                <h3 className="font-bold text-slate-900 text-base">Referees</h3>
+                <p className="text-slate-500 text-sm leading-relaxed">Enter score, goals &amp; cards after the final whistle. Table updates itself.</p>
               </li>
+
             </ul>
 
-            <div className="cta-banner">
-              <div className="cta-banner__copy">
-                <h3>Ready to run matchday?</h3>
-                <p>Staff sign in to register players, approve transfers and publish results.</p>
+            {/* CTA strip */}
+            <div className="flex flex-wrap items-center justify-between gap-4 p-8 rounded-xl bg-gradient-to-r from-[#063F2D] to-[#0B6E4F]">
+              <div>
+                <h3 className="text-white font-bold text-xl mb-1">Ready to run matchday?</h3>
+                <p className="text-white/60 text-sm">Sign in to register players, approve transfers and publish results.</p>
               </div>
-              <Link className="btn-ffms btn-ffms-primary" href="/account/login">
-                Get started
-              </Link>
+              <Link className="btn-ffms btn-ffms-primary" href="/account/login">Get started</Link>
             </div>
+
           </div>
         </section>
       </main>

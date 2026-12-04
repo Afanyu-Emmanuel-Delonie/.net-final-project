@@ -3,6 +3,16 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import {
+  IconDashboard,
+  IconCalendar,
+  IconFlag,
+  IconEdit,
+  IconChartBar,
+  IconFileChart,
+  IconExternalLink,
+  IconLogOut,
+} from "@/components/staff/icons";
 
 export function LeagueNavigation({ onItemClick }: { onItemClick?: () => void }) {
   const pathname = usePathname();
@@ -20,7 +30,7 @@ export function LeagueNavigation({ onItemClick }: { onItemClick?: () => void }) 
           aria-current={isActive("/league/dashboard") ? "page" : undefined}
           onClick={onItemClick}
         >
-          <span aria-hidden="true">▦</span>
+          <IconDashboard />
           <span>Dashboard</span>
         </Link>
       </div>
@@ -32,7 +42,7 @@ export function LeagueNavigation({ onItemClick }: { onItemClick?: () => void }) 
           aria-current={isActive("/league/calendar") ? "page" : undefined}
           onClick={onItemClick}
         >
-          <span aria-hidden="true">▤</span>
+          <IconCalendar />
           <span>Fixture calendar</span>
         </Link>
         <Link
@@ -41,7 +51,7 @@ export function LeagueNavigation({ onItemClick }: { onItemClick?: () => void }) 
           aria-current={isActive("/league/matchday") ? "page" : undefined}
           onClick={onItemClick}
         >
-          <span aria-hidden="true">●</span>
+          <IconFlag />
           <span>Matchday control</span>
         </Link>
       </div>
@@ -53,7 +63,7 @@ export function LeagueNavigation({ onItemClick }: { onItemClick?: () => void }) 
           aria-current={isActive("/league/season-setup") ? "page" : undefined}
           onClick={onItemClick}
         >
-          <span aria-hidden="true">✎</span>
+          <IconEdit />
           <span>Season setup</span>
         </Link>
         <Link
@@ -62,7 +72,7 @@ export function LeagueNavigation({ onItemClick }: { onItemClick?: () => void }) 
           aria-current={isActive("/league/standings") ? "page" : undefined}
           onClick={onItemClick}
         >
-          <span aria-hidden="true">▥</span>
+          <IconChartBar />
           <span>Standings</span>
         </Link>
         <Link
@@ -71,18 +81,18 @@ export function LeagueNavigation({ onItemClick }: { onItemClick?: () => void }) 
           aria-current={isActive("/league/reports") ? "page" : undefined}
           onClick={onItemClick}
         >
-          <span aria-hidden="true">◎</span>
+          <IconFileChart />
           <span>Reports</span>
         </Link>
       </div>
 
       <div className="staff-nav__footer">
         <Link className="staff-nav__link" href="/" onClick={onItemClick}>
-          <span aria-hidden="true">↩</span>
+          <IconExternalLink />
           <span>View public site</span>
         </Link>
         <Link className="staff-nav__link" href="/account/login" onClick={onItemClick}>
-          <span aria-hidden="true">→</span>
+          <IconLogOut />
           <span>Sign out</span>
         </Link>
       </div>

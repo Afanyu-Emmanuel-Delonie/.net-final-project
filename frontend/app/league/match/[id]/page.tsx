@@ -8,6 +8,7 @@ import { demoLeagueWorkspace } from "@/lib/services/leagueWorkspaceService";
 import { Crest } from "@/components/Crest";
 import { ClubBrand } from "@/lib/brand";
 import { MatchRecord } from "@/types";
+import { IconArrowLeft } from "@/components/staff/icons";
 
 export default function MatchDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params);
@@ -36,8 +37,9 @@ export default function MatchDetailPage({ params }: { params: Promise<{ id: stri
       userInitials="AU"
       navigation={<LeagueNavigation />}
     >
-      <Link className="btn btn-outline-primary btn-sm mb-3" href="/league/calendar">
-        ← Back to calendar
+      <Link className="btn btn-outline-primary btn-sm mb-3 d-inline-flex align-items-center gap-1" href="/league/calendar">
+        <IconArrowLeft size={14} />
+        Back to calendar
       </Link>
 
       <article className="staff-card mb-4">

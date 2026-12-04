@@ -3,6 +3,15 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import {
+  IconDashboard,
+  IconBuilding,
+  IconList,
+  IconUserPlus,
+  IconSwap,
+  IconExternalLink,
+  IconLogOut,
+} from "@/components/staff/icons";
 
 export function ClubNavigation({ onItemClick }: { onItemClick?: () => void }) {
   const pathname = usePathname();
@@ -20,7 +29,7 @@ export function ClubNavigation({ onItemClick }: { onItemClick?: () => void }) {
           aria-current={isActive("/club/dashboard") ? "page" : undefined}
           onClick={onItemClick}
         >
-          <span aria-hidden="true">▦</span>
+          <IconDashboard />
           <span>Dashboard</span>
         </Link>
       </div>
@@ -32,7 +41,7 @@ export function ClubNavigation({ onItemClick }: { onItemClick?: () => void }) {
           aria-current={isActive("/club/profile") ? "page" : undefined}
           onClick={onItemClick}
         >
-          <span aria-hidden="true">◉</span>
+          <IconBuilding />
           <span>Profile &amp; licensing</span>
         </Link>
       </div>
@@ -44,7 +53,7 @@ export function ClubNavigation({ onItemClick }: { onItemClick?: () => void }) {
           aria-current={isActive("/club/squad") ? "page" : undefined}
           onClick={onItemClick}
         >
-          <span aria-hidden="true">☷</span>
+          <IconList />
           <span>Squad</span>
         </Link>
         <Link
@@ -53,7 +62,7 @@ export function ClubNavigation({ onItemClick }: { onItemClick?: () => void }) {
           aria-current={isActive("/club/register") ? "page" : undefined}
           onClick={onItemClick}
         >
-          <span aria-hidden="true">＋</span>
+          <IconUserPlus />
           <span>Register a player</span>
         </Link>
       </div>
@@ -65,18 +74,18 @@ export function ClubNavigation({ onItemClick }: { onItemClick?: () => void }) {
           aria-current={isActive("/club/transfers") ? "page" : undefined}
           onClick={onItemClick}
         >
-          <span aria-hidden="true">⇄</span>
+          <IconSwap />
           <span>Transfers &amp; loans</span>
         </Link>
       </div>
 
       <div className="staff-nav__footer">
         <Link className="staff-nav__link" href="/" onClick={onItemClick}>
-          <span aria-hidden="true">↩</span>
+          <IconExternalLink />
           <span>View public site</span>
         </Link>
         <Link className="staff-nav__link" href="/account/login" onClick={onItemClick}>
-          <span aria-hidden="true">→</span>
+          <IconLogOut />
           <span>Sign out</span>
         </Link>
       </div>

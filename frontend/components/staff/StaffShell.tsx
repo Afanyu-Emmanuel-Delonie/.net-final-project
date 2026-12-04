@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { IconMenu } from "@/components/staff/icons";
 
 interface StaffShellProps {
   children: React.ReactNode;
@@ -56,7 +57,7 @@ export function StaffShell({
               onClick={() => setOffcanvasOpen(true)}
             >
               <span className="staff-menu-toggle__icon" aria-hidden="true">
-                ☰
+                <IconMenu size={20} />
               </span>
               <span>Menu</span>
             </button>

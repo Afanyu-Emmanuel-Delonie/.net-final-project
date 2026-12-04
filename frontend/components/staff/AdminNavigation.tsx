@@ -4,6 +4,17 @@ import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { demoAdminWorkspace } from "@/lib/services/adminWorkspaceService";
+import {
+  IconDashboard,
+  IconUser,
+  IconSwap,
+  IconBuilding,
+  IconCalendar,
+  IconSettings,
+  IconUsers,
+  IconExternalLink,
+  IconLogOut,
+} from "@/components/staff/icons";
 
 export function AdminNavigation({ onItemClick }: { onItemClick?: () => void }) {
   const pathname = usePathname();
@@ -22,7 +33,7 @@ export function AdminNavigation({ onItemClick }: { onItemClick?: () => void }) {
           aria-current={isActive("/admin/dashboard") ? "page" : undefined}
           onClick={onItemClick}
         >
-          <span aria-hidden="true">▦</span>
+          <IconDashboard />
           <span>Dashboard</span>
         </Link>
       </div>
@@ -34,7 +45,7 @@ export function AdminNavigation({ onItemClick }: { onItemClick?: () => void }) {
           aria-current={isActive("/admin/approvals") ? "page" : undefined}
           onClick={onItemClick}
         >
-          <span aria-hidden="true">♙</span>
+          <IconUser />
           <span>Player registrations</span>
           <span className="staff-nav__count">{summary.pendingRegistrations}</span>
         </Link>
@@ -44,7 +55,7 @@ export function AdminNavigation({ onItemClick }: { onItemClick?: () => void }) {
           aria-current={isActive("/admin/approvals") ? "page" : undefined}
           onClick={onItemClick}
         >
-          <span aria-hidden="true">⇄</span>
+          <IconSwap />
           <span>Transfers</span>
           <span className="staff-nav__count">{summary.pendingTransfers}</span>
         </Link>
@@ -57,7 +68,7 @@ export function AdminNavigation({ onItemClick }: { onItemClick?: () => void }) {
           aria-current={isActive("/admin/licensing") ? "page" : undefined}
           onClick={onItemClick}
         >
-          <span aria-hidden="true">◉</span>
+          <IconBuilding />
           <span>Club licensing</span>
           <span className="staff-nav__count">{summary.pendingLicenses}</span>
         </Link>
@@ -70,7 +81,7 @@ export function AdminNavigation({ onItemClick }: { onItemClick?: () => void }) {
           aria-current={isActive("/admin/windows") ? "page" : undefined}
           onClick={onItemClick}
         >
-          <span aria-hidden="true">▤</span>
+          <IconCalendar />
           <span>Registration windows</span>
         </Link>
         <Link
@@ -79,7 +90,7 @@ export function AdminNavigation({ onItemClick }: { onItemClick?: () => void }) {
           aria-current={isActive("/admin/rules") ? "page" : undefined}
           onClick={onItemClick}
         >
-          <span aria-hidden="true">⚙</span>
+          <IconSettings />
           <span>League rules</span>
         </Link>
       </div>
@@ -91,18 +102,18 @@ export function AdminNavigation({ onItemClick }: { onItemClick?: () => void }) {
           aria-current={isActive("/admin/users") ? "page" : undefined}
           onClick={onItemClick}
         >
-          <span aria-hidden="true">⚉</span>
+          <IconUsers />
           <span>Users and roles</span>
         </Link>
       </div>
 
       <div className="staff-nav__footer">
         <Link className="staff-nav__link" href="/" onClick={onItemClick}>
-          <span aria-hidden="true">↩</span>
+          <IconExternalLink />
           <span>View public site</span>
         </Link>
         <Link className="staff-nav__link" href="/account/login" onClick={onItemClick}>
-          <span aria-hidden="true">→</span>
+          <IconLogOut />
           <span>Sign out</span>
         </Link>
       </div>

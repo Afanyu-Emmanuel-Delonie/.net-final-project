@@ -6,6 +6,7 @@ import { StaffShell } from "@/components/staff/StaffShell";
 import { RefereeNavigation } from "@/components/staff/RefereeNavigation";
 import { demoRefereeWorkspace } from "@/lib/services/refereeWorkspaceService";
 import { RefereeRecord } from "@/types";
+import { IconArrowLeft } from "@/components/staff/icons";
 
 export default function RefereeDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params);
@@ -42,8 +43,9 @@ export default function RefereeDetailPage({ params }: { params: Promise<{ id: st
       userInitials="PS"
       navigation={<RefereeNavigation />}
     >
-      <Link className="btn btn-outline-primary btn-sm mb-3" href="/referee-manager/roster">
-        ← Back to roster
+      <Link className="btn btn-outline-primary btn-sm mb-3 d-inline-flex align-items-center gap-1" href="/referee-manager/roster">
+        <IconArrowLeft size={14} />
+        Back to roster
       </Link>
 
       <div className="staff-page-header">

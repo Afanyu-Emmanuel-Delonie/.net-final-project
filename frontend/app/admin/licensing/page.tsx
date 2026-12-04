@@ -5,6 +5,7 @@ import { StaffShell } from "@/components/staff/StaffShell";
 import { AdminNavigation } from "@/components/staff/AdminNavigation";
 import { demoAdminWorkspace } from "@/lib/services/adminWorkspaceService";
 import { ClubLicense } from "@/types";
+import { IconCheck, IconX } from "@/components/staff/icons";
 
 export default function LicensingPage() {
   const [licenses, setLicenses] = useState<ClubLicense[]>(demoAdminWorkspace.licenses);
@@ -84,23 +85,27 @@ export default function LicensingPage() {
                     <td>{lic.season}</td>
                     <td>{lic.submitted}</td>
                     <td>
-                      <span className={lic.hasGroundCert ? "text-success" : "text-danger"}>
-                        {lic.hasGroundCert ? "✓ Verified" : "✗ Missing"}
+                      <span className={`d-inline-flex align-items-center gap-1 ${lic.hasGroundCert ? "text-success" : "text-danger"}`}>
+                        {lic.hasGroundCert ? <IconCheck size={14} /> : <IconX size={14} />}
+                        {lic.hasGroundCert ? "Verified" : "Missing"}
                       </span>
                     </td>
                     <td>
-                      <span className={lic.hasFinancials ? "text-success" : "text-danger"}>
-                        {lic.hasFinancials ? "✓ Verified" : "✗ Missing"}
+                      <span className={`d-inline-flex align-items-center gap-1 ${lic.hasFinancials ? "text-success" : "text-danger"}`}>
+                        {lic.hasFinancials ? <IconCheck size={14} /> : <IconX size={14} />}
+                        {lic.hasFinancials ? "Verified" : "Missing"}
                       </span>
                     </td>
                     <td>
-                      <span className={lic.hasInsurance ? "text-success" : "text-danger"}>
-                        {lic.hasInsurance ? "✓ Verified" : "✗ Missing"}
+                      <span className={`d-inline-flex align-items-center gap-1 ${lic.hasInsurance ? "text-success" : "text-danger"}`}>
+                        {lic.hasInsurance ? <IconCheck size={14} /> : <IconX size={14} />}
+                        {lic.hasInsurance ? "Verified" : "Missing"}
                       </span>
                     </td>
                     <td>
-                      <span className={lic.hasInspection ? "text-success" : "text-danger"}>
-                        {lic.hasInspection ? "✓ Passed" : "✗ Failed"}
+                      <span className={`d-inline-flex align-items-center gap-1 ${lic.hasInspection ? "text-success" : "text-danger"}`}>
+                        {lic.hasInspection ? <IconCheck size={14} /> : <IconX size={14} />}
+                        {lic.hasInspection ? "Passed" : "Failed"}
                       </span>
                     </td>
                     <td>
