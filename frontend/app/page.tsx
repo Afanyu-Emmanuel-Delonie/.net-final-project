@@ -19,6 +19,7 @@ export default function HomePage() {
         {/* HERO */}
         <section className="hero" aria-labelledby="hero-title">
           <div className="hero__photo" aria-hidden="true" style={{ backgroundImage: "url('/image/hero-amahoro.jpg')" }} />
+          <div className="hero__overlay" aria-hidden="true" />
           <div className="container-ffms hero__inner">
             <p className="hero__season">
               Rwanda Premier League {s.seasonName} · after matchday {s.matchdayPlayed}
