@@ -218,3 +218,38 @@ export function IconArrowLeft(props: IconProps) {
     </Svg>
   );
 }
+
+export function IconChevronLeft(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M15 5.5 8.5 12l6.5 6.5" />
+    </Svg>
+  );
+}
+
+export function IconChevronRight(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M9 5.5 15.5 12 9 18.5" />
+    </Svg>
+  );
+}
+
+export function IconAlertTriangle(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M12 3.6 21 19H3Z" />
+      <path d="M12 9.5v3.6" />
+      <circle cx="12" cy="16.4" r=".6" fill="currentColor" stroke="none" />
+    </Svg>
+  );
+}
+
+export function IconSearch(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="M19.5 19.5 15.3 15.3" />
+    </Svg>
+  );
+}

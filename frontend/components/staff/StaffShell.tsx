@@ -56,19 +56,11 @@ export function StaffShell({
               aria-label="Toggle menu"
               onClick={() => setOffcanvasOpen(true)}
             >
-              <span className="staff-menu-toggle__icon" aria-hidden="true">
-                <IconMenu size={20} />
-              </span>
-              <span>Menu</span>
+              <IconMenu size={18} />
             </button>
-            <div className="staff-topbar__title">
-              <p className="staff-eyebrow">{eyebrow}</p>
-              <h1>{pageTitle}</h1>
-            </div>
+            <h1 className="staff-topbar__title">{pageTitle}</h1>
             <div className="staff-user" aria-label="Signed-in user">
-              <span className="staff-user__avatar" aria-hidden="true">
-                {userInitials}
-              </span>
+              <span className="staff-user__avatar" aria-hidden="true">{userInitials}</span>
               <span className="staff-user__details">
                 <strong>{userName}</strong>
                 <small>{userRole}</small>

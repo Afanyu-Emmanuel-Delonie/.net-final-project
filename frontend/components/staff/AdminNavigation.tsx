@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { demoAdminWorkspace } from "@/lib/services/adminWorkspaceService";
 import {
   IconDashboard,
@@ -18,10 +18,13 @@ import {
 
 export function AdminNavigation({ onItemClick }: { onItemClick?: () => void }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const summary = demoAdminWorkspace.summary;
 
-  const isActive = (prefix: string) => {
-    return pathname.toLowerCase().startsWith(prefix.toLowerCase());
+  const isActive = (path: string, tab?: string) => {
+    const pathMatch = pathname.toLowerCase().startsWith(path.toLowerCase());
+    if (!tab) return pathMatch;
+    return pathMatch && searchParams.get("tab") === tab;
   };
 
   return (
@@ -42,22 +45,12 @@ export function AdminNavigation({ onItemClick }: { onItemClick?: () => void }) {
         <Link
           className="staff-nav__link"
           href="/admin/approvals?tab=players"
-          aria-current={isActive("/admin/approvals") ? "page" : undefined}
+          aria-current={isActive("/admin/approvals", "players") ? "page" : undefined}
           onClick={onItemClick}
         >
           <IconUser />
-          <span>Player registrations</span>
+          <span>Player Management</span>
           <span className="staff-nav__count">{summary.pendingRegistrations}</span>
-        </Link>
-        <Link
-          className="staff-nav__link"
-          href="/admin/approvals?tab=transfers"
-          aria-current={isActive("/admin/approvals") ? "page" : undefined}
-          onClick={onItemClick}
-        >
-          <IconSwap />
-          <span>Transfers</span>
-          <span className="staff-nav__count">{summary.pendingTransfers}</span>
         </Link>
       </div>
 
