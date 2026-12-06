@@ -144,7 +144,7 @@ export interface MatchRecord {
   date: string | null;
   kickoff: string | null;
   displayTime: string;
-  status: "Scheduled" | "In play" | "Finished" | "Result pending" | "Postponed";
+  status: "Scheduled" | "In play" | "Finished" | "Result pending" | "Postponed" | "Cancelled";
   score: string | null;
   referee: string | null;
   squadHome: boolean;
@@ -188,6 +188,7 @@ export interface DisciplineEntry {
 }
 
 export interface LeagueWorkspace {
+  seasonId: string | null;
   seasonName: string;
   matchdayPlayed: number;
   totalMatchdays: number;

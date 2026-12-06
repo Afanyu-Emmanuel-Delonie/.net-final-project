@@ -1,13 +1,23 @@
+"use client";
+
 import React from "react";
 import { StaffShell } from "@/components/staff/StaffShell";
 import { LeagueNavigation } from "@/components/staff/LeagueNavigation";
-import { demoLeagueWorkspace } from "@/lib/services/leagueWorkspaceService";
+import { useLeagueWorkspace } from "@/lib/hooks/useLeagueWorkspace";
 import { Crest } from "@/components/Crest";
 import { ClubBrand } from "@/lib/brand";
 
 export default function StandingsPage() {
-  const w = demoLeagueWorkspace;
+  const { workspace: w, loading, error } = useLeagueWorkspace();
   const standings = w.standings;
+
+  if (loading || error) {
+    return (
+      <StaffShell requiredRoles={["League"]} pageTitle="Standings" eyebrow="FFMS league manager" roleLabel="League manager" navigation={<LeagueNavigation />}>
+        <div className="staff-empty"><strong>{error ?? "Loading standings…"}</strong></div>
+      </StaffShell>
+    );
+  }
 
   return (
     <StaffShell

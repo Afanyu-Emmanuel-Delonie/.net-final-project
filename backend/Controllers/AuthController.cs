@@ -1,0 +1,286 @@
+using backend.Data;
+using backend.Dtos.Auth;
+using backend.Entities;
+using backend.Services.Auth;
+using backend.Services.Email;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
+
+namespace backend.Controllers;
+
+[ApiController]
+[Route("api/auth")]
+[EnableRateLimiting("auth")]
+public class AuthController : ControllerBase
+{
+    private readonly ApplicationDbContext _db;
+    private readonly UserManager<AppUser> _userManager;
+    private readonly SignInManager<AppUser> _signInManager;
+    private readonly ITokenService _tokenService;
+    private readonly IOtpService _otpService;
+    private readonly IEmailOutbox _emailOutbox;
+    private readonly ICurrentUserService _currentUser;
+
+    public AuthController(
+        ApplicationDbContext db,
+        UserManager<AppUser> userManager,
+        SignInManager<AppUser> signInManager,
+        ITokenService tokenService,
+        IOtpService otpService,
+        IEmailOutbox emailOutbox,
+        ICurrentUserService currentUser)
+    {
+        _db = db;
+        _userManager = userManager;
+        _signInManager = signInManager;
+        _tokenService = tokenService;
+        _otpService = otpService;
+        _emailOutbox = emailOutbox;
+        _currentUser = currentUser;
+    }
+
+    /// <summary>Authenticates with email + password and issues an access/refresh token pair. The account's email must be verified first.</summary>
+    [HttpPost("login")]
+    public async Task<ActionResult<LoginResponse>> Login(LoginRequest request, CancellationToken ct)
+    {
+        var user = await _userManager.FindByEmailAsync(request.Email);
+        if (user is null || !user.IsActive)
+        {
+            return Unauthorized(new { message = "Invalid email or password." });
+        }
+
+        var signIn = await _signInManager.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: true);
+        if (signIn.IsLockedOut)
+        {
+            return Unauthorized(new { message = "Account locked due to repeated failed attempts. Try again later." });
+        }
+        if (!signIn.Succeeded)
+        {
+            return Unauthorized(new { message = "Invalid email or password." });
+        }
+
+        if (!user.EmailConfirmed)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new
+            {
+                message = "Email not verified. Request a new code at /api/auth/resend-verification.",
+                emailVerified = false,
+            });
+        }
+
+        var roles = await _userManager.GetRolesAsync(user);
+        var access = _tokenService.GenerateAccessToken(user, roles);
+        var refresh = await _tokenService.IssueRefreshTokenAsync(user.Id, HttpContext.Connection.RemoteIpAddress?.ToString(), ct);
+
+        return Ok(new LoginResponse(access.Token, access.ExpiresAt, refresh, roles.FirstOrDefault() ?? string.Empty, user.MustChangePassword));
+    }
+
+    /// <summary>Rotates a refresh token: the presented token is revoked and a new access/refresh pair is issued.</summary>
+    [HttpPost("refresh")]
+    public async Task<ActionResult<RefreshResponse>> Refresh(RefreshRequest request, CancellationToken ct)
+    {
+        var rotated = await _tokenService.RotateRefreshTokenAsync(request.RefreshToken, HttpContext.Connection.RemoteIpAddress?.ToString(), ct);
+        if (rotated is null)
+        {
+            return Unauthorized(new { message = "Refresh token is invalid, expired, or has already been used." });
+        }
+
+        var (userId, newRefreshToken) = rotated.Value;
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+        if (user is null || !user.IsActive)
+        {
+            return Unauthorized();
+        }
+
+        var roles = await _userManager.GetRolesAsync(user);
+        var access = _tokenService.GenerateAccessToken(user, roles);
+
+        return Ok(new RefreshResponse(access.Token, access.ExpiresAt, newRefreshToken));
+    }
+
+    /// <summary>Revokes a refresh token (sign-out on this device).</summary>
+    [HttpPost("logout")]
+    [Authorize]
+    public async Task<IActionResult> Logout(LogoutRequest request, CancellationToken ct)
+    {
+        await _tokenService.RevokeRefreshTokenAsync(request.RefreshToken, ct);
+        return NoContent();
+    }
+
+    /// <summary>Confirms an account's email using the OTP sent on invite (or via resend-verification).</summary>
+    [HttpPost("verify-email")]
+    public async Task<IActionResult> VerifyEmail(VerifyEmailRequest request, CancellationToken ct)
+    {
+        var user = await _userManager.FindByEmailAsync(request.Email);
+        if (user is null)
+        {
+            return BadRequest(new { message = "Invalid code." });
+        }
+
+        var result = await _otpService.VerifyAsync(user.Id, OtpPurpose.EmailVerification, request.Code, ct);
+        if (result != OtpVerifyResult.Valid)
+        {
+            return BadRequest(new { message = DescribeOtpFailure(result) });
+        }
+
+        user.EmailConfirmed = true;
+        await _userManager.UpdateAsync(user);
+        return Ok(new { message = "Email verified. You can now log in." });
+    }
+
+    /// <summary>Issues a fresh email-verification OTP, superseding any earlier one.</summary>
+    [HttpPost("resend-verification")]
+    public async Task<IActionResult> ResendVerification(ResendVerificationRequest request, CancellationToken ct)
+    {
+        var user = await _userManager.FindByEmailAsync(request.Email);
+        // Always return 200 - don't let this endpoint reveal whether an email is registered.
+        if (user is null || user.EmailConfirmed)
+        {
+            return Ok(GenericAck);
+        }
+
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        var code = await _otpService.IssueAsync(user.Id, OtpPurpose.EmailVerification, ct);
+        _emailOutbox.Enqueue(EmailTemplateKeys.EmailVerificationOtp, user.Email!, user.Id, new
+        {
+            displayName = user.DisplayName,
+            code,
+            expiryMinutes = 10,
+        });
+        await _db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+
+        return Ok(GenericAck);
+    }
+
+    /// <summary>Issues a password-reset OTP if the email belongs to an active account.</summary>
+    [HttpPost("forgot-password")]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordRequest request, CancellationToken ct)
+    {
+        var user = await _userManager.FindByEmailAsync(request.Email);
+        if (user is null || !user.IsActive)
+        {
+            return Ok(GenericAck);
+        }
+
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        var code = await _otpService.IssueAsync(user.Id, OtpPurpose.PasswordReset, ct);
+        _emailOutbox.Enqueue(EmailTemplateKeys.PasswordResetOtp, user.Email!, user.Id, new
+        {
+            displayName = user.DisplayName,
+            code,
+            expiryMinutes = 10,
+        });
+        await _db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+
+        return Ok(GenericAck);
+    }
+
+    /// <summary>Sets a new password after verifying the OTP from forgot-password. Revokes all existing refresh tokens.</summary>
+    [HttpPost("reset-password")]
+    public async Task<IActionResult> ResetPassword(ResetPasswordRequest request, CancellationToken ct)
+    {
+        var user = await _userManager.FindByEmailAsync(request.Email);
+        if (user is null)
+        {
+            return BadRequest(new { message = "Invalid code." });
+        }
+
+        var otpResult = await _otpService.VerifyAsync(user.Id, OtpPurpose.PasswordReset, request.Code, ct);
+        if (otpResult != OtpVerifyResult.Valid)
+        {
+            return BadRequest(new { message = DescribeOtpFailure(otpResult) });
+        }
+
+        var resetToken = await _userManager.GeneratePasswordResetTokenAsync(user);
+        var result = await _userManager.ResetPasswordAsync(user, resetToken, request.NewPassword);
+        if (!result.Succeeded)
+        {
+            return BadRequest(new { message = string.Join("; ", result.Errors.Select(e => e.Description)) });
+        }
+
+        user.MustChangePassword = false;
+        await _userManager.UpdateAsync(user);
+        await RevokeAllRefreshTokensAsync(user.Id, ct);
+
+        _emailOutbox.Enqueue(EmailTemplateKeys.PasswordChanged, user.Email!, user.Id, new { displayName = user.DisplayName });
+        await _db.SaveChangesAsync(ct);
+
+        return Ok(new { message = "Password reset. Please log in again." });
+    }
+
+    /// <summary>Changes the signed-in user's own password.</summary>
+    [HttpPost("change-password")]
+    [Authorize]
+    public async Task<IActionResult> ChangePassword(ChangePasswordRequest request, CancellationToken ct)
+    {
+        var userId = _currentUser.UserId;
+        if (userId is null) return Unauthorized();
+
+        var user = await _userManager.FindByIdAsync(userId.Value.ToString());
+        if (user is null) return Unauthorized();
+
+        var result = await _userManager.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
+        if (!result.Succeeded)
+        {
+            return BadRequest(new { message = string.Join("; ", result.Errors.Select(e => e.Description)) });
+        }
+
+        user.MustChangePassword = false;
+        await _userManager.UpdateAsync(user);
+
+        _emailOutbox.Enqueue(EmailTemplateKeys.PasswordChanged, user.Email!, user.Id, new { displayName = user.DisplayName });
+        await _db.SaveChangesAsync(ct);
+
+        return Ok(new { message = "Password changed." });
+    }
+
+    /// <summary>Returns the signed-in user's own profile and role/scope claims.</summary>
+    [HttpGet("me")]
+    [Authorize]
+    public async Task<IActionResult> Me()
+    {
+        var userId = _currentUser.UserId;
+        if (userId is null) return Unauthorized();
+
+        var user = await _userManager.FindByIdAsync(userId.Value.ToString());
+        if (user is null) return Unauthorized();
+
+        return Ok(new
+        {
+            userId = _currentUser.UserId,
+            email = _currentUser.Email,
+            displayName = user.DisplayName,
+            role = _currentUser.Role,
+            clubId = _currentUser.ClubId,
+            refereeId = _currentUser.RefereeId,
+            mustChangePassword = user.MustChangePassword,
+        });
+    }
+
+    private async Task RevokeAllRefreshTokensAsync(Guid userId, CancellationToken ct)
+    {
+        var tokens = await _db.RefreshTokens
+            .Where(t => t.UserId == userId && t.RevokedAt == null)
+            .ToListAsync(ct);
+        foreach (var t in tokens)
+        {
+            t.RevokedAt = DateTime.UtcNow;
+        }
+    }
+
+    private static object GenericAck => new { message = "If that account exists, a code has been sent to its email." };
+
+    private static string DescribeOtpFailure(OtpVerifyResult result) => result switch
+    {
+        OtpVerifyResult.NotFound => "No active code for this account. Request a new one.",
+        OtpVerifyResult.Expired => "This code has expired. Request a new one.",
+        OtpVerifyResult.TooManyAttempts => "Too many incorrect attempts. Request a new code.",
+        OtpVerifyResult.Incorrect => "Incorrect code.",
+        _ => "Invalid code.",
+    };
+}

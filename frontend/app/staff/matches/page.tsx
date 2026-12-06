@@ -14,6 +14,7 @@ function statusClass(status: MatchRecord["status"]) {
     case "Finished":        return "staff-status--approved";
     case "Result pending":  return "staff-status--completed";
     case "Postponed":       return "staff-status--rejected";
+    case "Cancelled":       return "staff-status--rejected";
     default:                return "staff-status--pending";
   }
 }

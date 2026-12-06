@@ -16,6 +16,7 @@ export function MatchRow({ match: m }: { match: MatchRecord }) {
       case "Result pending":
         return "staff-status--completed";
       case "Postponed":
+      case "Cancelled":
         return "staff-status--rejected";
       default:
         return "staff-status--pending";
