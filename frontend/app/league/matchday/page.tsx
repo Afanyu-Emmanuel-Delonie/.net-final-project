@@ -10,6 +10,8 @@ import { MatchRecord } from "@/types";
 export default function MatchdayControlPage() {
   const [matches, setMatches] = useState<MatchRecord[]>(demoLeagueWorkspace.matches);
 
+  const [scoreInput, setScoreInput] = useState<{ id: string; value: string } | null>(null);
+
   const handleUpdateStatus = (id: string, newStatus: MatchRecord["status"], score?: string) => {
     setMatches((prev) =>
       prev.map((m) =>
@@ -98,13 +100,38 @@ export default function MatchdayControlPage() {
                     </button>
                   )}
                   {m.status === "In play" && (
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-outline-success"
-                      onClick={() => handleUpdateStatus(m.id, "Finished")}
-                    >
-                      Final whistle (Finish)
-                    </button>
+                    <>
+                      {scoreInput?.id === m.id ? (
+                        <form
+                          className="d-flex align-items-center gap-2"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            handleUpdateStatus(m.id, "Result pending", scoreInput.value);
+                            setScoreInput(null);
+                          }}
+                        >
+                          <input
+                            className="form-control form-control-sm"
+                            style={{ width: 80 }}
+                            placeholder="e.g. 2–1"
+                            value={scoreInput.value}
+                            onChange={(ev) => setScoreInput({ id: m.id, value: ev.target.value })}
+                            required
+                            autoFocus
+                          />
+                          <button type="submit" className="btn btn-sm btn-success">Confirm</button>
+                          <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setScoreInput(null)}>Cancel</button>
+                        </form>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-success"
+                          onClick={() => setScoreInput({ id: m.id, value: m.score ?? "" })}
+                        >
+                          Final whistle (enter score)
+                        </button>
+                      )}
+                    </>
                   )}
                   {m.status === "Result pending" && (
                     <button

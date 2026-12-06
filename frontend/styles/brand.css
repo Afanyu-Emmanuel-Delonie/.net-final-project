@@ -191,6 +191,7 @@
     background: var(--ffms-sun);
     color: var(--ffms-ink);
     font-family: var(--ffms-font-display);
+    font-size: var(--ffms-text-sm);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
 }

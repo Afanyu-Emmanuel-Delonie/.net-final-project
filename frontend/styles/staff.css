@@ -231,6 +231,7 @@
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: var(--ffms-space-2);
     margin-bottom: var(--ffms-space-4);
 }
@@ -406,6 +407,58 @@
     overflow-x: auto;
     padding: var(--ffms-space-3);
     background: var(--ffms-white);
+}
+
+.staff-card--flex {
+    display: flex;
+    flex-direction: column;
+    min-height: 210px;
+}
+
+.staff-card--flex .staff-card__body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.staff-ticker {
+    position: relative;
+    flex: 1;
+    min-height: 140px;
+    overflow: hidden;
+}
+
+.staff-ticker--static {
+    overflow: visible;
+}
+
+.staff-ticker__track {
+    display: flex;
+    flex-direction: column;
+    animation-name: staff-ticker-scroll;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+}
+
+.staff-ticker:hover .staff-ticker__track {
+    animation-play-state: paused;
+}
+
+.staff-ticker__copy {
+    flex-shrink: 0;
+}
+
+@keyframes staff-ticker-scroll {
+    from { transform: translateY(0); }
+    to   { transform: translateY(-50%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .staff-ticker__track {
+        animation: none;
+    }
 }
 
 .staff-pagination {
@@ -739,6 +792,7 @@ a.match-row:hover {
 
 .match-row__meta {
     display: grid;
+    min-width: 0;
     gap: .3rem;
     justify-items: end;
     text-align: right;
@@ -752,7 +806,10 @@ a.match-row:hover {
 
 .match-row__squads {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     gap: .3rem;
+    max-width: 100%;
 }
 
     .match-row__squads .staff-status {
@@ -790,7 +847,8 @@ a.match-row:hover {
     border-radius: 999px;
 }
 
-    .pill-tabs a {
+    .pill-tabs a,
+    .pill-tabs button {
         padding: .4rem .9rem;
         border-radius: 999px;
         color: var(--ffms-muted);
@@ -798,9 +856,13 @@ a.match-row:hover {
         font-size: .8rem;
         font-weight: 600;
         text-decoration: none;
+        background: transparent;
+        border: none;
+        cursor: pointer;
     }
 
-    .pill-tabs a.is-active {
+    .pill-tabs a.is-active,
+    .pill-tabs button.is-active {
         background: var(--ffms-green);
         color: var(--ffms-white);
     }
@@ -1189,6 +1251,21 @@ a.match-row:hover {
     border-bottom: 1px solid var(--ffms-line);
 }
 
+.staff-list__item > div:first-child {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.staff-list__item > span {
+    flex: none;
+}
+
+.staff-list__item strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .staff-list__item:last-child {
     padding-bottom: 0;
     border-bottom: 0;
@@ -1201,6 +1278,9 @@ a.match-row:hover {
 
 .staff-list__item small {
     margin-top: .2rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     color: var(--ffms-muted);
 }
 
