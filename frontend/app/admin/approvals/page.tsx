@@ -4,8 +4,11 @@ import React, { useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { StaffShell } from "@/components/staff/StaffShell";
 import { AdminNavigation } from "@/components/staff/AdminNavigation";
-import { demoAdminWorkspace } from "@/lib/services/adminWorkspaceService";
-import { PlayerRegistration, TransferRequest } from "@/types";
+import { RegistrationsApi } from "@/lib/api/registrations";
+import { WindowsApi } from "@/lib/api/windows";
+import { TransfersApi, TransferApprovalRow } from "@/lib/api/transfers";
+import { ApiError } from "@/lib/api/client";
+import { PlayerRegistration } from "@/types";
 import { IconCheck, IconChevronLeft, IconChevronRight, IconSearch, IconX } from "@/components/staff/icons";
 
 function waitingLevel(waiting: string) {
@@ -169,8 +172,47 @@ function ApprovalsContent() {
   const initialTab = searchParams.get("tab") === "transfers" ? "transfers" : "players";
 
   const [activeTab, setActiveTab] = useState<"players" | "transfers">(initialTab);
-  const [registrations, setRegistrations] = useState<PlayerRegistration[]>(demoAdminWorkspace.registrations);
-  const [transfers, setTransfers] = useState<TransferRequest[]>(demoAdminWorkspace.transfers);
+  const [registrations, setRegistrations] = useState<PlayerRegistration[]>([]);
+  const [transfers, setTransfers] = useState<TransferApprovalRow[]>([]);
+  const [windowOptions, setWindowOptions] = useState<string[]>([]);
+  const [loadingRegistrations, setLoadingRegistrations] = useState(true);
+  const [loadingTransfers, setLoadingTransfers] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [transferLoadError, setTransferLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const loadRegistrations = async () => {
+    try {
+      setRegistrations(await RegistrationsApi.listForApprovals());
+    } catch (err) {
+      setLoadError(err instanceof ApiError ? err.message : "Could not load registrations.");
+    } finally {
+      setLoadingRegistrations(false);
+    }
+  };
+
+  const loadTransfers = async () => {
+    try {
+      setTransfers(await TransfersApi.listForApprovals());
+    } catch (err) {
+      setTransferLoadError(err instanceof ApiError ? err.message : "Could not load transfers.");
+    } finally {
+      setLoadingTransfers(false);
+    }
+  };
+
+  useEffect(() => {
+    loadRegistrations();
+    loadTransfers();
+    (async () => {
+      try {
+        const windows = await WindowsApi.listRaw();
+        setWindowOptions(windows.map((w) => w.name));
+      } catch {
+        setWindowOptions([]);
+      }
+    })();
+  }, []);
 
   // Filters
   const [clubFilter, setClubFilter] = useState("");
@@ -188,21 +230,39 @@ function ApprovalsContent() {
   }, [clubFilter, windowFilter, statusFilter, searchTerm]);
 
   const clubs = Array.from(new Set(registrations.map((r) => r.club))).sort();
-  const windows = Array.from(new Set(demoAdminWorkspace.windows.map((w) => w.category)));
+  const windows = windowOptions;
 
   const [rejectTarget, setRejectTarget] = useState<{ kind: "player" | "transfer"; id: string; name: string } | null>(null);
   const [rejectReason, setRejectReason] = useState("");
 
-  const handleApprovePlayer = (id: string) => {
-    setRegistrations((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, status: "Approved" } : r))
-    );
+  const handleApprovePlayer = async (id: string) => {
+    setActionError(null);
+    try {
+      await RegistrationsApi.decide(id, "Approved");
+      await loadRegistrations();
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : "Could not approve this registration.");
+    }
   };
 
-  const handleApproveTransfer = (id: string) => {
-    setTransfers((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, status: "Approved" } : t))
-    );
+  const handleMarkFeePaid = async (id: string) => {
+    setActionError(null);
+    try {
+      await RegistrationsApi.markFeePaid(id);
+      await loadRegistrations();
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : "Could not mark the fee as paid.");
+    }
+  };
+
+  const handleApproveTransfer = async (id: string) => {
+    setActionError(null);
+    try {
+      await TransfersApi.decide(id, "Approved");
+      await loadTransfers();
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : "Could not approve this transfer.");
+    }
   };
 
   const openRejectModal = (kind: "player" | "transfer", id: string, name: string) => {
@@ -215,22 +275,27 @@ function ApprovalsContent() {
     setRejectReason("");
   };
 
-  const confirmReject = () => {
+  const confirmReject = async () => {
     if (!rejectTarget || !rejectReason.trim()) return;
     if (rejectTarget.kind === "player") {
-      setRegistrations((prev) =>
-        prev.map((r) =>
-          r.id === rejectTarget.id ? { ...r, status: "Rejected", rejectionReason: rejectReason.trim() } : r
-        )
-      );
-    } else {
-      setTransfers((prev) =>
-        prev.map((t) =>
-          t.id === rejectTarget.id ? { ...t, status: "Rejected", rejectionReason: rejectReason.trim() } : t
-        )
-      );
+      setActionError(null);
+      try {
+        await RegistrationsApi.decide(rejectTarget.id, "Rejected", rejectReason.trim());
+        await loadRegistrations();
+        closeRejectModal();
+      } catch (err) {
+        setActionError(err instanceof ApiError ? err.message : "Could not reject this registration.");
+      }
+      return;
     }
-    closeRejectModal();
+    setActionError(null);
+    try {
+      await TransfersApi.decide(rejectTarget.id, "Rejected", rejectReason.trim());
+      await loadTransfers();
+      closeRejectModal();
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : "Could not reject this transfer.");
+    }
   };
 
   // Filtered lists
@@ -264,12 +329,10 @@ function ApprovalsContent() {
 
   return (
     <StaffShell
+      requiredRoles={["Admin"]}
       pageTitle="Approval queue"
       eyebrow="FFMS federation admin"
       roleLabel="Federation admin"
-      userName="Jean Claude Niyonzima"
-      userRole="Federation admin"
-      userInitials="JN"
       navigation={<AdminNavigation />}
     >
       <ul className="nav nav-tabs mb-3" role="tablist">
@@ -298,6 +361,12 @@ function ApprovalsContent() {
           </button>
         </li>
       </ul>
+
+      {actionError && (
+        <div className="staff-card" style={{ padding: ".75rem 1rem", marginBottom: "1rem", color: "var(--bs-danger)", fontSize: ".875rem" }}>
+          {actionError}
+        </div>
+      )}
 
       {/* PLAYERS TAB */}
       {activeTab === "players" && (
@@ -335,7 +404,19 @@ function ApprovalsContent() {
                 </tr>
               </thead>
               <tbody>
-                {filteredRegistrations.length === 0 ? (
+                {loadingRegistrations ? (
+                  <tr>
+                    <td colSpan={7} className="text-center py-4 text-muted">
+                      Loading registrations…
+                    </td>
+                  </tr>
+                ) : loadError ? (
+                  <tr>
+                    <td colSpan={7} className="text-center py-4 text-danger">
+                      {loadError}
+                    </td>
+                  </tr>
+                ) : filteredRegistrations.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="text-center py-4 text-muted">
                       No registrations match your filter.
@@ -392,15 +473,27 @@ function ApprovalsContent() {
                       <td>
                         {r.status === "Pending" ? (
                           <div className="staff-action-group">
-                            <button
-                              type="button"
-                              className="staff-icon-btn staff-icon-btn--approve"
-                              onClick={() => handleApprovePlayer(r.id)}
-                              title="Approve"
-                              aria-label="Approve"
-                            >
-                              <IconCheck size={16} />
-                            </button>
+                            {r.isForeign && !r.feePaid ? (
+                              <button
+                                type="button"
+                                className="btn-ffms btn-ffms-outline"
+                                style={{ fontSize: ".75rem", minHeight: "1.9rem", padding: "0 .6rem" }}
+                                onClick={() => handleMarkFeePaid(r.id)}
+                                title="Mark the foreign player fee as paid before approving"
+                              >
+                                Mark fee paid
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                className="staff-icon-btn staff-icon-btn--approve"
+                                onClick={() => handleApprovePlayer(r.id)}
+                                title="Approve"
+                                aria-label="Approve"
+                              >
+                                <IconCheck size={16} />
+                              </button>
+                            )}
                             <button
                               type="button"
                               className="staff-icon-btn staff-icon-btn--reject"
@@ -458,15 +551,27 @@ function ApprovalsContent() {
                   <th scope="col">Player</th>
                   <th scope="col">From</th>
                   <th scope="col">To</th>
-                  <th scope="col">Type</th>
+                  <th scope="col">Contract</th>
+                  <th scope="col">Fee</th>
                   <th scope="col">Submitted</th>
-                  <th scope="col">Quota checks</th>
                   <th scope="col">Status</th>
                   <th scope="col">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredTransfers.length === 0 ? (
+                {loadingTransfers ? (
+                  <tr>
+                    <td colSpan={8} className="text-center py-4 text-muted">
+                      Loading transfers…
+                    </td>
+                  </tr>
+                ) : transferLoadError ? (
+                  <tr>
+                    <td colSpan={8} className="text-center py-4 text-danger">
+                      {transferLoadError}
+                    </td>
+                  </tr>
+                ) : filteredTransfers.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="text-center py-4 text-muted">
                       No transfer requests match your filter.
@@ -480,23 +585,9 @@ function ApprovalsContent() {
                       </th>
                       <td>{t.fromClub}</td>
                       <td>{t.toClub}</td>
-                      <td>{t.kind}</td>
+                      <td>{t.contractStart} – {t.contractEnd}</td>
+                      <td>{t.transferFeeRwf ? `${t.transferFeeRwf.toLocaleString()} RWF` : "—"}</td>
                       <td>{t.submitted}</td>
-                      <td>
-                        <div className="small">
-                          <div>
-                            Loans from club: {t.sameClubLoanCount} / 3{" "}
-                            {t.sameClubLoanCount > 3 && <strong className="text-danger">(Limit exceeded)</strong>}
-                          </div>
-                          <div>Total club loans: {t.clubLoanCount} / 6</div>
-                          {t.loanMonths && (
-                            <div>
-                              Duration: {t.loanMonths} mo{" "}
-                              {t.loanMonths > 12 && <strong className="text-danger">(&gt;12mo limit)</strong>}
-                            </div>
-                          )}
-                        </div>
-                      </td>
                       <td>
                         <span
                           className={`staff-status ${

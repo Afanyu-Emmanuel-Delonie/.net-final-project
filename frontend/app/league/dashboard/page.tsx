@@ -45,12 +45,10 @@ export default function LeagueDashboardPage() {
 
   return (
     <StaffShell
+      requiredRoles={["League"]}
       pageTitle="Dashboard"
       eyebrow="FFMS league manager"
       roleLabel="League manager"
-      userName="Alice Uwase"
-      userRole="League manager"
-      userInitials="AU"
       navigation={<LeagueNavigation />}
     >
       {/* page header */}

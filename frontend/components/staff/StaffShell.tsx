@@ -1,19 +1,32 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { IconMenu } from "@/components/staff/icons";
+import { Role, roleHomePath, useAuth } from "@/lib/auth/AuthContext";
 
 interface StaffShellProps {
   children: React.ReactNode;
   pageTitle: string;
   eyebrow?: string;
   roleLabel: string;
-  userName: string;
-  userRole: string;
-  userInitials: string;
+  /** Falls back to the signed-in user's own name/role/initials when omitted. */
+  userName?: string;
+  userRole?: string;
+  userInitials?: string;
   navigation: React.ReactNode;
+  /** When set, only these roles may view this page; anyone else is redirected to their own home. */
+  requiredRoles?: Role[];
+}
+
+function initialsFor(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  return parts
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? "")
+    .join("");
 }
 
 export function StaffShell({
@@ -25,8 +38,34 @@ export function StaffShell({
   userRole,
   userInitials,
   navigation,
+  requiredRoles,
 }: StaffShellProps) {
   const [offcanvasOpen, setOffcanvasOpen] = useState(false);
+  const { user, loading } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (loading) return;
+    if (!user) {
+      router.replace("/account/login");
+      return;
+    }
+    if (requiredRoles && !requiredRoles.includes(user.role)) {
+      router.replace(roleHomePath(user.role));
+    }
+  }, [loading, user, requiredRoles, router]);
+
+  if (loading || !user || (requiredRoles && !requiredRoles.includes(user.role))) {
+    return (
+      <div className="staff-body min-h-screen d-flex align-items-center justify-content-center">
+        <p className="staff-help">Loading…</p>
+      </div>
+    );
+  }
+
+  const resolvedName = userName ?? user.displayName;
+  const resolvedRole = userRole ?? roleLabel;
+  const resolvedInitials = userInitials ?? initialsFor(resolvedName);
 
   return (
     <div className="staff-body min-h-screen">
@@ -60,10 +99,10 @@ export function StaffShell({
             </button>
             <h1 className="staff-topbar__title">{pageTitle}</h1>
             <div className="staff-user" aria-label="Signed-in user">
-              <span className="staff-user__avatar" aria-hidden="true">{userInitials}</span>
+              <span className="staff-user__avatar" aria-hidden="true">{resolvedInitials}</span>
               <span className="staff-user__details">
-                <strong>{userName}</strong>
-                <small>{userRole}</small>
+                <strong>{resolvedName}</strong>
+                <small>{resolvedRole}</small>
               </span>
             </div>
           </header>

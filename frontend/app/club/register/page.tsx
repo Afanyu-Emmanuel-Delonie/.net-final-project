@@ -1,20 +1,48 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { StaffShell } from "@/components/staff/StaffShell";
 import { ClubNavigation } from "@/components/staff/ClubNavigation";
-import { demoClubWorkspace } from "@/lib/services/clubWorkspaceService";
+import { ApiError } from "@/lib/api/client";
+import { WindowsApi } from "@/lib/api/windows";
+import { RegistrationsApi } from "@/lib/api/registrations";
+import { BackendPlayerPosition } from "@/lib/api/players";
 import { IconCheck, IconX } from "@/components/staff/icons";
 
 type Step = 1 | 2 | 3;
 
-const POSITIONS = ["Goalkeeper", "Centre-back", "Full-back", "Midfielder", "Winger", "Striker"];
+const POSITIONS: BackendPlayerPosition[] = ["Goalkeeper", "Defender", "Midfielder", "Forward"];
 const NATIONALITIES = ["Rwandan", "Ugandan", "Burundian", "Tanzanian", "Malian", "Guinean", "Congolese", "Other"];
+
+interface OpenWindow {
+  id: string;
+  name: string;
+  closesAt: string;
+}
 
 export default function RegisterPlayerPage() {
   const [step, setStep] = useState<Step>(1);
   const [submitted, setSubmitted] = useState(false);
+
+  const [openWindow, setOpenWindow] = useState<OpenWindow | null>(null);
+  const [windowLoading, setWindowLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const windows = await WindowsApi.listRaw();
+        const open = windows.find((w) => w.isOpen) ?? null;
+        setOpenWindow(open ? { id: open.id, name: open.name, closesAt: open.closesAt } : null);
+      } catch {
+        setOpenWindow(null);
+      } finally {
+        setWindowLoading(false);
+      }
+    })();
+  }, []);
 
   // Step 1 — personal
   const [firstName, setFirstName] = useState("");
@@ -25,7 +53,7 @@ export default function RegisterPlayerPage() {
   const [phone, setPhone] = useState("");
 
   // Step 2 — football
-  const [position, setPosition] = useState("Midfielder");
+  const [position, setPosition] = useState<BackendPlayerPosition>("Midfielder");
   const [contractEnd, setContractEnd] = useState("");
   const [jerseyNumber, setJerseyNumber] = useState("");
 
@@ -34,29 +62,56 @@ export default function RegisterPlayerPage() {
   const [hasMedical, setHasMedical] = useState(false);
   const [hasInsurance, setHasInsurance] = useState(false);
   const [feePaid, setFeePaid] = useState(false);
+  const [foreignFee, setForeignFee] = useState("");
 
   const isForeign = nationality !== "Rwandan";
   const fullName = `${firstName} ${lastName}`.trim();
 
   const step1Valid = firstName.trim() && lastName.trim() && dob && idNumber.trim();
   const step2Valid = position && contractEnd;
-  const step3Valid = hasContract && hasMedical && hasInsurance && (!isForeign || feePaid);
+  const step3Valid =
+    hasContract && hasMedical && hasInsurance && (!isForeign || (feePaid && Number(foreignFee) > 0));
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!step3Valid) return;
-    setSubmitted(true);
+    if (!step3Valid || !openWindow) return;
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      await RegistrationsApi.submit({
+        registrationType: "New",
+        registrationWindowId: openWindow.id,
+        contractStartDate: new Date().toISOString().slice(0, 10),
+        contractEndDate: contractEnd,
+        firstName,
+        lastName,
+        dateOfBirth: dob,
+        nationality,
+        nationalIdOrPassport: idNumber,
+        position,
+        isForeign,
+        foreignFeeRwf: isForeign ? Number(foreignFee) : undefined,
+        documents: [
+          { type: "Contract", storedPath: `pending-upload/contract-${Date.now()}.pdf` },
+          { type: "MedicalReport", storedPath: `pending-upload/medical-${Date.now()}.pdf` },
+          { type: "Insurance", storedPath: `pending-upload/insurance-${Date.now()}.pdf` },
+        ],
+      });
+      setSubmitted(true);
+    } catch (err) {
+      setSubmitError(err instanceof ApiError ? err.message : "Could not submit the registration.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   if (submitted) {
     return (
       <StaffShell
+        requiredRoles={["Club"]}
         pageTitle="Register a player"
         eyebrow="FFMS club manager"
         roleLabel="Club manager"
-        userName="Diane Uwimana"
-        userRole="Club manager, Rayon Sports"
-        userInitials="DU"
         navigation={<ClubNavigation />}
       >
         <div style={{ maxWidth: 520, margin: "3rem auto", textAlign: "center" }}>
@@ -105,14 +160,31 @@ export default function RegisterPlayerPage() {
     );
   }
 
+  if (!windowLoading && !openWindow) {
+    return (
+      <StaffShell
+        requiredRoles={["Club"]}
+        pageTitle="Register a player"
+        eyebrow="FFMS club manager"
+        roleLabel="Club manager"
+        navigation={<ClubNavigation />}
+      >
+        <div className="staff-empty">
+          <strong>No registration window is currently open.</strong>
+          <p className="staff-help" style={{ margin: ".4rem 0 0" }}>
+            Check back once FERWAFA opens the next registration window.
+          </p>
+        </div>
+      </StaffShell>
+    );
+  }
+
   return (
     <StaffShell
+      requiredRoles={["Club"]}
       pageTitle="Register a player"
       eyebrow="FFMS club manager"
       roleLabel="Club manager"
-      userName="Diane Uwimana"
-      userRole="Club manager, Rayon Sports"
-      userInitials="DU"
       navigation={<ClubNavigation />}
     >
       <div className="staff-page-header">
@@ -120,8 +192,13 @@ export default function RegisterPlayerPage() {
           <h2>Register a player</h2>
           <p>
             Window:{" "}
-            <strong>{demoClubWorkspace.registrationWindowName}</strong> — closes{" "}
-            <strong>{demoClubWorkspace.registrationWindowCloses}</strong>
+            <strong>{openWindow ? openWindow.name : "Loading…"}</strong>
+            {openWindow && (
+              <>
+                {" "}— closes{" "}
+                <strong>{new Date(openWindow.closesAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}</strong>
+              </>
+            )}
           </p>
         </div>
         <Link className="btn-ffms btn-ffms-outline" href="/club/squad">
@@ -283,7 +360,7 @@ export default function RegisterPlayerPage() {
                       <select
                         id="position"
                         value={position}
-                        onChange={(e) => setPosition(e.target.value)}
+                        onChange={(e) => setPosition(e.target.value as BackendPlayerPosition)}
                         required
                       >
                         {POSITIONS.map((p) => (
@@ -413,7 +490,7 @@ export default function RegisterPlayerPage() {
                         }}
                       >
                         <label
-                          style={{ display: "flex", alignItems: "center", gap: ".6rem", cursor: "pointer", fontSize: ".875rem" }}
+                          style={{ display: "flex", alignItems: "center", gap: ".6rem", cursor: "pointer", fontSize: ".875rem", marginBottom: ".6rem" }}
                         >
                           <input
                             type="checkbox"
@@ -423,6 +500,16 @@ export default function RegisterPlayerPage() {
                           />
                           I confirm the foreign player registration fee has been paid to FERWAFA.
                         </label>
+                        <div className="form-field">
+                          <label htmlFor="foreignFee">Fee amount (RWF) *</label>
+                          <input
+                            id="foreignFee"
+                            type="number"
+                            min={1}
+                            value={foreignFee}
+                            onChange={(e) => setForeignFee(e.target.value)}
+                          />
+                        </div>
                       </div>
                     </div>
                   )}
@@ -439,7 +526,7 @@ export default function RegisterPlayerPage() {
                     { label: "Signed contract uploaded", ok: hasContract },
                     { label: "Medical clearance uploaded", ok: hasMedical },
                     { label: "Insurance certificate uploaded", ok: hasInsurance },
-                    ...(isForeign ? [{ label: "Foreign player fee confirmed", ok: feePaid }] : []),
+                    ...(isForeign ? [{ label: "Foreign player fee confirmed", ok: feePaid && Number(foreignFee) > 0 }] : []),
                   ].map(({ label, ok }) => (
                     <li key={label} className="check-list__item">
                       <span className={`check-list__mark ${ok ? "check-list__mark--pass" : "check-list__mark--fail"}`}>
@@ -451,20 +538,25 @@ export default function RegisterPlayerPage() {
                 </ul>
               </div>
 
+              {submitError && (
+                <p style={{ color: "var(--bs-danger)", fontSize: ".85rem", margin: "0 0 .75rem" }}>{submitError}</p>
+              )}
+
               <div className="staff-form-actions">
                 <button
                   type="button"
                   className="btn-ffms btn-ffms-outline"
                   onClick={() => setStep(2)}
+                  disabled={submitting}
                 >
                   ← Back
                 </button>
                 <button
                   type="submit"
                   className="btn-ffms btn-ffms-green"
-                  disabled={!step3Valid}
+                  disabled={!step3Valid || submitting}
                 >
-                  Submit to FERWAFA
+                  {submitting ? "Submitting…" : "Submit to FERWAFA"}
                 </button>
               </div>
             </div>

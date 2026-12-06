@@ -11,12 +11,10 @@ export default function ClubDashboardPage() {
 
   return (
     <StaffShell
+      requiredRoles={["Club"]}
       pageTitle="Dashboard"
       eyebrow="FFMS club manager"
       roleLabel="Club manager"
-      userName="Diane Uwimana"
-      userRole="Club manager, Rayon Sports"
-      userInitials="DU"
       navigation={<ClubNavigation />}
     >
       <div className="staff-page-header">

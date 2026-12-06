@@ -39,12 +39,10 @@ export default function AdminDashboardPage() {
 
   return (
     <StaffShell
+      requiredRoles={["Admin"]}
       pageTitle="Dashboard"
       eyebrow="FFMS · Federation admin"
       roleLabel="Federation admin"
-      userName="Jean Claude Niyonzima"
-      userRole="Federation admin"
-      userInitials="JN"
       navigation={<AdminNavigation />}
     >
       {/* page header */}

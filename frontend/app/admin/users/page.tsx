@@ -124,12 +124,10 @@ export default function UsersPage() {
 
   return (
     <StaffShell
+      requiredRoles={["Admin"]}
       pageTitle="Users and roles"
       eyebrow="FFMS federation admin"
       roleLabel="Federation admin"
-      userName="Jean Claude Niyonzima"
-      userRole="Federation admin"
-      userInitials="JN"
       navigation={<AdminNavigation />}
     >
       {/* ── Page header ── */}

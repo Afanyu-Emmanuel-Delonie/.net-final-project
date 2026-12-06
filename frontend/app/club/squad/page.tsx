@@ -1,14 +1,17 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { StaffShell } from "@/components/staff/StaffShell";
 import { ClubNavigation } from "@/components/staff/ClubNavigation";
-import { demoClubWorkspace } from "@/lib/services/clubWorkspaceService";
+import { useAuth } from "@/lib/auth/AuthContext";
+import { ClubsApi } from "@/lib/api/clubs";
+import { PlayersApi } from "@/lib/api/players";
+import { ApiError } from "@/lib/api/client";
 import { PlayerRecord } from "@/types";
 import { IconSearch, IconX } from "@/components/staff/icons";
 
-const POSITION_ORDER = ["Goalkeeper", "Centre-back", "Full-back", "Midfielder", "Winger", "Striker"];
+const POSITION_ORDER = ["Goalkeeper", "Defender", "Midfielder", "Forward"];
 
 function statusClass(status: PlayerRecord["status"]) {
   if (status === "Active")    return "staff-status--approved";
@@ -25,11 +28,30 @@ function contractWarning(dateStr: string): "urgent" | "soon" | null {
 }
 
 export default function SquadPage() {
-  const { players, profile } = demoClubWorkspace;
+  const { user } = useAuth();
+  const [players, setPlayers] = useState<PlayerRecord[]>([]);
+  const [clubName, setClubName] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const [search, setSearch]     = useState("");
   const [posFilter, setPosFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+
+  useEffect(() => {
+    if (!user?.clubId) return;
+    (async () => {
+      try {
+        const [club, squad] = await Promise.all([ClubsApi.get(user.clubId!), PlayersApi.list()]);
+        setClubName(club.name);
+        setPlayers(squad);
+      } catch (err) {
+        setError(err instanceof ApiError ? err.message : "Could not load the squad.");
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [user?.clubId]);
 
   const filtered = players.filter((p) => {
     if (posFilter    && p.position !== posFilter)                                      return false;
@@ -54,24 +76,32 @@ export default function SquadPage() {
 
   return (
     <StaffShell
+      requiredRoles={["Club"]}
       pageTitle="Squad"
       eyebrow="FFMS club manager"
       roleLabel="Club manager"
-      userName="Diane Uwimana"
-      userRole={`Club manager, ${profile.name}`}
-      userInitials="DU"
+      userRole={clubName ? `Club manager, ${clubName}` : "Club manager"}
       navigation={<ClubNavigation />}
     >
       <div className="staff-page-header">
         <div>
           <h2>Senior squad</h2>
-          <p>{profile.name} · {players.length} registered players</p>
+          <p>{clubName} · {players.length} registered players</p>
         </div>
         <Link className="btn-ffms btn-ffms-green" href="/club/register">
           + Register a player
         </Link>
       </div>
 
+      {loading && (
+        <div className="staff-empty"><strong>Loading squad…</strong></div>
+      )}
+      {!loading && error && (
+        <div className="staff-empty"><strong>{error}</strong></div>
+      )}
+
+      {!loading && !error && (
+      <>
       {/* Stat cards */}
       <div className="row g-3 mb-4">
         <div className="col-6 col-lg-3">
@@ -300,6 +330,8 @@ export default function SquadPage() {
           </div>
         )}
       </div>
+      </>
+      )}
     </StaffShell>
   );
 }

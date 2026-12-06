@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { StaffShell } from "@/components/staff/StaffShell";
 import { AdminNavigation } from "@/components/staff/AdminNavigation";
-import { demoAdminWorkspace } from "@/lib/services/adminWorkspaceService";
+import { LicensesApi } from "@/lib/api/licenses";
+import { ApiError } from "@/lib/api/client";
 import { ClubLicense } from "@/types";
 import { IconAlertTriangle, IconCheck, IconX } from "@/components/staff/icons";
 
@@ -40,20 +41,43 @@ function StatusPill({ status }: { status: ClubLicense["status"] }) {
 }
 
 export default function LicensingPage() {
-  const [licenses, setLicenses] = useState<ClubLicense[]>(demoAdminWorkspace.licenses);
+  const [licenses, setLicenses] = useState<ClubLicense[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<{ id: string; club: string } | null>(null);
   const [rejectReason, setRejectReason] = useState("");
 
-  const handleGrant = (id: string) => {
-    setLicenses((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, status: "Licensed", fineRwf: null } : c))
-    );
+  useEffect(() => {
+    (async () => {
+      try {
+        setLicenses(await LicensesApi.list());
+      } catch (err) {
+        setError(err instanceof ApiError ? err.message : "Could not load licenses.");
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  const handleGrant = async (id: string) => {
+    setActionError(null);
+    try {
+      const updated = await LicensesApi.decide(id, "Licensed");
+      setLicenses((prev) => prev.map((c) => (c.id === id ? updated : c)));
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : "Could not grant the license.");
+    }
   };
 
-  const handleGrantWithFine = (id: string) => {
-    setLicenses((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, status: "Licensed with fine", fineRwf: 500000 } : c))
-    );
+  const handleGrantWithFine = async (id: string) => {
+    setActionError(null);
+    try {
+      const updated = await LicensesApi.decide(id, "Licensed with fine", 500000);
+      setLicenses((prev) => prev.map((c) => (c.id === id ? updated : c)));
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : "Could not grant the license with a fine.");
+    }
   };
 
   const openRejectModal = (id: string, club: string) => {
@@ -66,24 +90,24 @@ export default function LicensingPage() {
     setRejectReason("");
   };
 
-  const confirmReject = () => {
+  const confirmReject = async () => {
     if (!rejectTarget || !rejectReason.trim()) return;
-    setLicenses((prev) =>
-      prev.map((c) =>
-        c.id === rejectTarget.id ? { ...c, status: "Rejected", rejectionReason: rejectReason.trim() } : c
-      )
-    );
-    closeRejectModal();
+    setActionError(null);
+    try {
+      const updated = await LicensesApi.decide(rejectTarget.id, "Rejected", undefined, rejectReason.trim());
+      setLicenses((prev) => prev.map((c) => (c.id === rejectTarget.id ? updated : c)));
+      closeRejectModal();
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : "Could not reject the application.");
+    }
   };
 
   return (
     <StaffShell
+      requiredRoles={["Admin"]}
       pageTitle="Club licensing"
       eyebrow="FFMS federation admin"
       roleLabel="Federation admin"
-      userName="Jean Claude Niyonzima"
-      userRole="Federation admin"
-      userInitials="JN"
       navigation={<AdminNavigation />}
     >
       <div className="staff-page-header">
@@ -92,6 +116,12 @@ export default function LicensingPage() {
           <p>Review club infrastructure, financial guarantees, and annual league eligibility.</p>
         </div>
       </div>
+
+      {actionError && (
+        <div className="staff-card" style={{ padding: ".75rem 1rem", marginBottom: "1rem", color: "var(--bs-danger)", fontSize: ".875rem" }}>
+          {actionError}
+        </div>
+      )}
 
       <section className="staff-card">
         {/* Instructions */}
@@ -123,7 +153,28 @@ export default function LicensingPage() {
             </tr>
           </thead>
           <tbody>
-            {licenses.map((lic) => {
+            {loading && (
+              <tr>
+                <td colSpan={6} className="bg-white border-y border-slate-200 py-6 px-4 text-center text-slate-400">
+                  Loading licenses…
+                </td>
+              </tr>
+            )}
+            {!loading && error && (
+              <tr>
+                <td colSpan={6} className="bg-white border-y border-slate-200 py-6 px-4 text-center text-red-500">
+                  {error}
+                </td>
+              </tr>
+            )}
+            {!loading && !error && licenses.length === 0 && (
+              <tr>
+                <td colSpan={6} className="bg-white border-y border-slate-200 py-6 px-4 text-center text-slate-400">
+                  No license applications yet.
+                </td>
+              </tr>
+            )}
+            {!loading && !error && licenses.map((lic) => {
               return (
                 <tr key={lic.id} className="border-b border-slate-200">
                   <th scope="row" className="bg-white border-y border-slate-200 py-4 px-4 font-normal text-left">

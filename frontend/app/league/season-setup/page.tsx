@@ -11,12 +11,10 @@ export default function SeasonSetupPage() {
 
   return (
     <StaffShell
+      requiredRoles={["League"]}
       pageTitle="Season setup"
       eyebrow="FFMS league manager"
       roleLabel="League manager"
-      userName="Alice Uwase"
-      userRole="League manager"
-      userInitials="AU"
       navigation={<LeagueNavigation />}
     >
       <div className="staff-page-header">

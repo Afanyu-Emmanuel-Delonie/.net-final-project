@@ -56,12 +56,10 @@ export default function CalendarPage() {
 
   return (
     <StaffShell
+      requiredRoles={["League"]}
       pageTitle="Fixture calendar"
       eyebrow="FFMS league manager"
       roleLabel="League manager"
-      userName="Alice Uwase"
-      userRole="League manager"
-      userInitials="AU"
       navigation={<LeagueNavigation />}
     >
       <div className="staff-page-header">

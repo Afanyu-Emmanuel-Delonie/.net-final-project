@@ -11,12 +11,10 @@ export default function StandingsPage() {
 
   return (
     <StaffShell
+      requiredRoles={["League"]}
       pageTitle="Standings"
       eyebrow="FFMS league manager"
       roleLabel="League manager"
-      userName="Alice Uwase"
-      userRole="League manager"
-      userInitials="AU"
       navigation={<LeagueNavigation />}
     >
       <div className="staff-page-header">

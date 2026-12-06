@@ -31,12 +31,10 @@ export default function ReportsPage() {
 
   return (
     <StaffShell
+      requiredRoles={["League"]}
       pageTitle="Reports"
       eyebrow="FFMS league manager"
       roleLabel="League manager"
-      userName="Alice Uwase"
-      userRole="League manager"
-      userInitials="AU"
       navigation={<LeagueNavigation />}
     >
       <div className="staff-page-header">

@@ -29,12 +29,10 @@ export default function MatchDetailPage({ params }: { params: Promise<{ id: stri
 
   return (
     <StaffShell
+      requiredRoles={["League"]}
       pageTitle="Match detail"
       eyebrow="FFMS league manager"
       roleLabel="League manager"
-      userName="Alice Uwase"
-      userRole="League manager"
-      userInitials="AU"
       navigation={<LeagueNavigation />}
     >
       <Link className="btn btn-outline-primary btn-sm mb-3 d-inline-flex align-items-center gap-1" href="/league/calendar">

@@ -31,12 +31,10 @@ export default function MatchdayControlPage() {
 
   return (
     <StaffShell
+      requiredRoles={["League"]}
       pageTitle="Matchday control"
       eyebrow="FFMS league manager"
       roleLabel="League manager"
-      userName="Alice Uwase"
-      userRole="League manager"
-      userInitials="AU"
       navigation={<LeagueNavigation />}
     >
       <div className="staff-page-header">

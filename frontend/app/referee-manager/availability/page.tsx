@@ -73,12 +73,10 @@ export default function RefereeAvailabilityPage() {
 
   return (
     <StaffShell
+      requiredRoles={["RefereeManager"]}
       pageTitle="Availability"
       eyebrow="FFMS referee manager"
       roleLabel="Referee manager"
-      userName="Patrick Sendegeya"
-      userRole="Referee manager"
-      userInitials="PS"
       navigation={<RefereeNavigation />}
     >
       <div className="staff-page-header">

@@ -35,12 +35,10 @@ export default function RefereeDetailPage({ params }: { params: Promise<{ id: st
 
   return (
     <StaffShell
+      requiredRoles={["RefereeManager"]}
       pageTitle="Referee detail"
       eyebrow="FFMS referee manager"
       roleLabel="Referee manager"
-      userName="Patrick Sendegeya"
-      userRole="Referee manager"
-      userInitials="PS"
       navigation={<RefereeNavigation />}
     >
       <Link className="btn btn-outline-primary btn-sm mb-3 d-inline-flex align-items-center gap-1" href="/referee-manager/roster">

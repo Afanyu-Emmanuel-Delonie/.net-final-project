@@ -15,12 +15,10 @@ export default function RefereeDashboardPage() {
 
   return (
     <StaffShell
+      requiredRoles={["RefereeManager"]}
       pageTitle="Dashboard"
       eyebrow="FFMS referee manager"
       roleLabel="Referee manager"
-      userName="Patrick Sendegeya"
-      userRole="Referee manager"
-      userInitials="PS"
       navigation={<RefereeNavigation />}
     >
       <div className="staff-page-header">

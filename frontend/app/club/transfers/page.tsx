@@ -1,10 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { StaffShell } from "@/components/staff/StaffShell";
 import { ClubNavigation } from "@/components/staff/ClubNavigation";
-import { demoClubWorkspace } from "@/lib/services/clubWorkspaceService";
-import { ClubTransferRequest } from "@/types";
+import { useAuth } from "@/lib/auth/AuthContext";
+import { TransfersApi, BackendTransferResponse } from "@/lib/api/transfers";
+import { WindowsApi } from "@/lib/api/windows";
+import { ApiError } from "@/lib/api/client";
 import { IconSearch, IconX } from "@/components/staff/icons";
 
 type Tab = "all" | "incoming" | "outgoing";
@@ -12,7 +14,6 @@ type Tab = "all" | "incoming" | "outgoing";
 function statusClass(status: string) {
   if (status === "Approved") return "staff-status--approved";
   if (status === "Rejected") return "staff-status--rejected";
-  if (status === "Action needed") return "staff-status--warn";
   return "staff-status--pending";
 }
 
@@ -22,22 +23,71 @@ function directionBadge(direction: "Incoming" | "Outgoing") {
     : { label: "Outgoing", cls: "staff-status--completed" };
 }
 
+interface Row {
+  id: string;
+  playerName: string;
+  otherClub: string;
+  direction: "Incoming" | "Outgoing";
+  status: string;
+}
+
 export default function ClubTransfersPage() {
-  const [transfers, setTransfers] = useState<ClubTransferRequest[]>(
-    demoClubWorkspace.transfers
-  );
+  const { user } = useAuth();
+  const [transfers, setTransfers] = useState<Row[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [openWindow, setOpenWindow] = useState<{ id: string; name: string } | null>(null);
+
   const [tab, setTab] = useState<Tab>("all");
   const [search, setSearch] = useState("");
-  const [movementFilter, setMovementFilter] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
-  const [playerName, setPlayerName] = useState("");
-  const [movement, setMovement] = useState("Transfer in");
-  const [otherClub, setOtherClub] = useState("");
+  const [playerId, setPlayerId] = useState("");
+  const [contractStart, setContractStart] = useState("");
+  const [contractEnd, setContractEnd] = useState("");
+  const [transferFee, setTransferFee] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const load = async () => {
+    if (!user?.clubId) return;
+    try {
+      const data = await TransfersApi.list();
+      const rows: Row[] = data.map((t: BackendTransferResponse) => {
+        const incoming = t.toClubId === user.clubId;
+        return {
+          id: t.id,
+          playerName: t.playerName,
+          otherClub: incoming ? t.fromClubName : t.toClubName,
+          direction: incoming ? "Incoming" : "Outgoing",
+          status: t.status,
+        };
+      });
+      setTransfers(rows);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not load transfers.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    load();
+    (async () => {
+      try {
+        const windows = await WindowsApi.listRaw();
+        const open = windows.find((w) => w.isOpen);
+        setOpenWindow(open ? { id: open.id, name: open.name } : null);
+      } catch {
+        setOpenWindow(null);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.clubId]);
 
   const filtered = transfers.filter((t) => {
     if (tab === "incoming" && t.direction !== "Incoming") return false;
     if (tab === "outgoing" && t.direction !== "Outgoing") return false;
-    if (movementFilter && t.movement !== movementFilter) return false;
     if (search && !t.playerName.toLowerCase().includes(search.toLowerCase())) return false;
     return true;
   });
@@ -48,92 +98,87 @@ export default function ClubTransfersPage() {
     outgoing: transfers.filter((t) => t.direction === "Outgoing").length,
   };
 
-  const hasFilters = search || movementFilter;
+  const pendingCount = transfers.filter((t) => t.status === "Pending").length;
+  const hasFilters = search;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!playerName.trim() || !otherClub.trim()) return;
-    const newReq: ClubTransferRequest = {
-      id: `t-${Date.now()}`,
-      playerName: playerName.trim(),
-      movement,
-      otherClub: otherClub.trim(),
-      status: "Pending FERWAFA",
-      direction: movement.includes("in") ? "Incoming" : "Outgoing",
-    };
-    setTransfers((prev) => [newReq, ...prev]);
-    setModalOpen(false);
-    setPlayerName("");
-    setOtherClub("");
-    setMovement("Transfer in");
+    if (!playerId.trim() || !contractStart || !contractEnd || !openWindow) return;
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      await TransfersApi.submit({
+        playerId: playerId.trim(),
+        registrationWindowId: openWindow.id,
+        contractStartDate: contractStart,
+        contractEndDate: contractEnd,
+        transferFeeRwf: transferFee ? Number(transferFee) : undefined,
+      });
+      await load();
+      setModalOpen(false);
+      setPlayerId("");
+      setContractStart("");
+      setContractEnd("");
+      setTransferFee("");
+    } catch (err) {
+      setSubmitError(err instanceof ApiError ? err.message : "Could not submit the transfer request.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <StaffShell
+      requiredRoles={["Club"]}
       pageTitle="Transfers & loans"
       eyebrow="FFMS club manager"
       roleLabel="Club manager"
-      userName="Diane Uwimana"
-      userRole="Club manager, Rayon Sports"
-      userInitials="DU"
       navigation={<ClubNavigation />}
     >
       <div className="staff-page-header">
         <div>
-          <h2>Transfers &amp; loans</h2>
+          <h2>Transfers</h2>
           <p>Track player movements and submit new transfer requests to FERWAFA.</p>
         </div>
         <button
           className="btn-ffms btn-ffms-green"
           type="button"
           onClick={() => setModalOpen(true)}
+          disabled={!openWindow}
+          title={openWindow ? undefined : "No transfer window is currently open"}
         >
           + New request
         </button>
       </div>
 
-      {/* Quota cards */}
+      {/* Stat cards */}
       <div className="row g-3 mb-4">
         <div className="col-sm-6 col-lg-3">
           <div className="staff-card staff-stat">
-            <p className="staff-stat__label">Loans out</p>
-            <p className="staff-stat__value">
-              {demoClubWorkspace.loanPlayersOut}
-              <span style={{ fontSize: "1rem", fontWeight: 400, color: "var(--ffms-muted)" }}>
-                {" "}/ {demoClubWorkspace.loanLimit}
-              </span>
-            </p>
-            <span className="staff-help">Max {demoClubWorkspace.loanLimit} loans out</span>
+            <p className="staff-stat__label">Total transfers</p>
+            <p className="staff-stat__value">{counts.all}</p>
+            <span className="staff-help">Involving your club</span>
           </div>
         </div>
         <div className="col-sm-6 col-lg-3">
           <div className="staff-card staff-stat">
-            <p className="staff-stat__label">From {demoClubWorkspace.sameClubLoanName}</p>
-            <p className="staff-stat__value">
-              {demoClubWorkspace.sameClubLoanCount}
-              <span style={{ fontSize: "1rem", fontWeight: 400, color: "var(--ffms-muted)" }}>
-                {" "}/ {demoClubWorkspace.sameClubLoanLimit}
-              </span>
-            </p>
-            <span className="staff-help">Max {demoClubWorkspace.sameClubLoanLimit} from same club</span>
+            <p className="staff-stat__label">Incoming</p>
+            <p className="staff-stat__value">{counts.incoming}</p>
+            <span className="staff-help">Signing to your club</span>
+          </div>
+        </div>
+        <div className="col-sm-6 col-lg-3">
+          <div className="staff-card staff-stat">
+            <p className="staff-stat__label">Outgoing</p>
+            <p className="staff-stat__value">{counts.outgoing}</p>
+            <span className="staff-help">Leaving your club</span>
           </div>
         </div>
         <div className="col-sm-6 col-lg-3">
           <div className="staff-card staff-stat">
             <p className="staff-stat__label">Pending decisions</p>
-            <p className="staff-stat__value">
-              {transfers.filter((t) => t.status === "Pending FERWAFA" || t.status === "Awaiting their response").length}
-            </p>
-            <span className="staff-help">Awaiting FERWAFA or club</span>
-          </div>
-        </div>
-        <div className="col-sm-6 col-lg-3">
-          <div className="staff-card staff-stat">
-            <p className="staff-stat__label">Action needed</p>
-            <p className="staff-stat__value" style={{ color: transfers.filter((t) => t.status === "Action needed").length > 0 ? "#8A5A00" : undefined }}>
-              {transfers.filter((t) => t.status === "Action needed").length}
-            </p>
-            <span className="staff-help">Requires your response</span>
+            <p className="staff-stat__value" style={{ color: pendingCount > 0 ? "#8A5A00" : undefined }}>{pendingCount}</p>
+            <span className="staff-help">Awaiting FERWAFA</span>
           </div>
         </div>
       </div>
@@ -180,25 +225,12 @@ export default function ClubTransfersPage() {
                 onChange={(e) => setSearch(e.target.value)}
               />
             </label>
-            <select
-              className="staff-filter-select"
-              aria-label="Filter by movement type"
-              value={movementFilter}
-              onChange={(e) => setMovementFilter(e.target.value)}
-            >
-              <option value="">All types</option>
-              <option value="Transfer in">Transfer in</option>
-              <option value="Transfer out">Transfer out</option>
-              <option value="Loan in">Loan in</option>
-              <option value="Loan in request">Loan in request</option>
-              <option value="Loan out">Loan out</option>
-            </select>
             {hasFilters && (
               <button
                 type="button"
                 className="staff-filter-bar__clear"
                 style={{ margin: 0 }}
-                onClick={() => { setSearch(""); setMovementFilter(""); }}
+                onClick={() => setSearch("")}
               >
                 <IconX size={13} /> Clear
               </button>
@@ -211,16 +243,19 @@ export default function ClubTransfersPage() {
             <thead>
               <tr>
                 <th scope="col">Player</th>
-                <th scope="col">Type</th>
                 <th scope="col">Club</th>
                 <th scope="col">Direction</th>
                 <th scope="col">Status</th>
               </tr>
             </thead>
             <tbody>
-              {filtered.length === 0 ? (
+              {loading ? (
+                <tr><td colSpan={4}><div className="staff-empty"><strong>Loading transfers…</strong></div></td></tr>
+              ) : error ? (
+                <tr><td colSpan={4}><div className="staff-empty"><strong>{error}</strong></div></td></tr>
+              ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={5}>
+                  <td colSpan={4}>
                     <div className="staff-empty">
                       <strong>No transfers found</strong>
                       {hasFilters ? "Try adjusting your filters." : "No transfer requests yet."}
@@ -235,7 +270,6 @@ export default function ClubTransfersPage() {
                       <th scope="row">
                         <span className="staff-table__name-primary">{t.playerName}</span>
                       </th>
-                      <td>{t.movement}</td>
                       <td>{t.otherClub}</td>
                       <td>
                         <span className={`staff-status ${dir.cls}`}>{dir.label}</span>
@@ -270,49 +304,61 @@ export default function ClubTransfersPage() {
           >
             <h3 id="tr-modal-title">New transfer request</h3>
             <p style={{ color: "var(--ffms-muted)", fontSize: ".875rem", margin: "0 0 1rem" }}>
-              This will be submitted to FERWAFA for approval.
+              Window: <strong>{openWindow?.name}</strong>. This requests to sign a player currently
+              registered at another club — ask FERWAFA or the player&apos;s current club for their
+              player ID.
             </p>
             <form onSubmit={handleSubmit}>
               <div className="form-field">
-                <label htmlFor="tr-player">Player name</label>
+                <label htmlFor="tr-player-id">Player ID</label>
                 <input
-                  id="tr-player"
+                  id="tr-player-id"
                   type="text"
-                  value={playerName}
-                  onChange={(e) => setPlayerName(e.target.value)}
-                  placeholder="e.g. Jean-Paul Mugisha"
+                  value={playerId}
+                  onChange={(e) => setPlayerId(e.target.value)}
+                  placeholder="e.g. 3fa85f64-5717-4562-b3fc-2c963f66afa6"
                   required
                 />
               </div>
               <div className="form-field">
-                <label htmlFor="tr-move">Movement type</label>
-                <select
-                  id="tr-move"
-                  value={movement}
-                  onChange={(e) => setMovement(e.target.value)}
-                >
-                  <option value="Transfer in">Transfer in</option>
-                  <option value="Transfer out">Transfer out</option>
-                  <option value="Loan in">Loan in</option>
-                  <option value="Loan out">Loan out</option>
-                </select>
-              </div>
-              <div className="form-field">
-                <label htmlFor="tr-club">Other club / Free agent</label>
+                <label htmlFor="tr-start">Contract start date</label>
                 <input
-                  id="tr-club"
-                  type="text"
-                  value={otherClub}
-                  onChange={(e) => setOtherClub(e.target.value)}
-                  placeholder="e.g. Police FC or Free agent"
+                  id="tr-start"
+                  type="date"
+                  value={contractStart}
+                  onChange={(e) => setContractStart(e.target.value)}
                   required
                 />
               </div>
+              <div className="form-field">
+                <label htmlFor="tr-end">Contract end date</label>
+                <input
+                  id="tr-end"
+                  type="date"
+                  value={contractEnd}
+                  onChange={(e) => setContractEnd(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="form-field">
+                <label htmlFor="tr-fee">Transfer fee (RWF, optional)</label>
+                <input
+                  id="tr-fee"
+                  type="number"
+                  min={0}
+                  value={transferFee}
+                  onChange={(e) => setTransferFee(e.target.value)}
+                />
+              </div>
+              {submitError && (
+                <p style={{ color: "var(--bs-danger)", fontSize: ".82rem", margin: "0 0 .75rem" }}>{submitError}</p>
+              )}
               <div className="staff-modal__actions">
                 <button
                   type="button"
                   className="btn btn-sm btn-outline-secondary"
                   onClick={() => setModalOpen(false)}
+                  disabled={submitting}
                 >
                   Cancel
                 </button>
@@ -320,9 +366,9 @@ export default function ClubTransfersPage() {
                   type="submit"
                   className="btn-ffms btn-ffms-green"
                   style={{ fontSize: ".875rem" }}
-                  disabled={!playerName.trim() || !otherClub.trim()}
+                  disabled={!playerId.trim() || !contractStart || !contractEnd || submitting}
                 >
-                  Submit to FERWAFA
+                  {submitting ? "Submitting…" : "Submit to FERWAFA"}
                 </button>
               </div>
             </form>

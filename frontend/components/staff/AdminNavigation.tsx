@@ -15,10 +15,12 @@ import {
   IconExternalLink,
   IconLogOut,
 } from "@/components/staff/icons";
+import { useAuth } from "@/lib/auth/AuthContext";
 
 export function AdminNavigation({ onItemClick }: { onItemClick?: () => void }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const { logout } = useAuth();
   const summary = demoAdminWorkspace.summary;
 
   const isActive = (path: string, tab?: string) => {
@@ -105,10 +107,18 @@ export function AdminNavigation({ onItemClick }: { onItemClick?: () => void }) {
           <IconExternalLink />
           <span>View public site</span>
         </Link>
-        <Link className="staff-nav__link" href="/account/login" onClick={onItemClick}>
+        <button
+          type="button"
+          className="staff-nav__link"
+          style={{ background: "none", border: "none", width: "100%", textAlign: "left", cursor: "pointer" }}
+          onClick={() => {
+            onItemClick?.();
+            logout();
+          }}
+        >
           <IconLogOut />
           <span>Sign out</span>
-        </Link>
+        </button>
       </div>
     </nav>
   );

@@ -23,12 +23,10 @@ export default function StaffPlayerRegisterPage() {
 
   return (
     <StaffShell
+      requiredRoles={["Staff"]}
       pageTitle="Register a player"
       eyebrow="FFMS operations staff"
       roleLabel="Operations staff"
-      userName="Operations Team"
-      userRole="Operations Staff"
-      userInitials="OP"
       navigation={<StaffNavigation />}
     >
       <div className="staff-page-header">

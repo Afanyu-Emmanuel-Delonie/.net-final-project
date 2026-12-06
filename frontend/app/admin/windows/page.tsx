@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { StaffShell } from "@/components/staff/StaffShell";
 import { AdminNavigation } from "@/components/staff/AdminNavigation";
-import { demoAdminWorkspace } from "@/lib/services/adminWorkspaceService";
+import { WindowsApi } from "@/lib/api/windows";
+import { ApiError } from "@/lib/api/client";
 import { RegistrationWindow } from "@/types";
 import { IconCalendar } from "@/components/staff/icons";
 
@@ -42,7 +43,7 @@ function windowProgress(win: RegistrationWindow): number | null {
   return Math.min(100, Math.max(0, (elapsed / total) * 100));
 }
 
-function WindowCard({ win, onToggle }: { win: RegistrationWindow; onToggle: (id: string) => void }) {
+function WindowCard({ win }: { win: RegistrationWindow }) {
   const isOpen = win.status === "Open";
   const progress = isOpen ? windowProgress(win) : null;
 
@@ -72,59 +73,60 @@ function WindowCard({ win, onToggle }: { win: RegistrationWindow; onToggle: (id:
           </div>
         )}
       </div>
-      <button
-        type="button"
-        onClick={() => onToggle(win.id)}
-        className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-          isOpen
-            ? "border border-red-300 text-red-600 hover:border-red-500 hover:bg-red-500 hover:text-white"
-            : "border border-emerald-300 text-emerald-600 hover:border-emerald-500 hover:bg-emerald-500 hover:text-white"
-        }`}
-      >
-        {isOpen ? "Close window" : "Re-open window"}
-      </button>
     </div>
   );
 }
 
 export default function WindowsPage() {
-  const [windows, setWindows] = useState<RegistrationWindow[]>(demoAdminWorkspace.windows);
+  const [windows, setWindows] = useState<RegistrationWindow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [newCategory, setNewCategory] = useState("");
   const [newOpens, setNewOpens] = useState("");
   const [newCloses, setNewCloses] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
-  const toggleStatus = (id: string) => {
-    setWindows((prev) =>
-      prev.map((w) =>
-        w.id === id ? { ...w, status: w.status === "Open" ? "Closed" : "Open" } : w
-      )
-    );
-  };
+  useEffect(() => {
+    (async () => {
+      try {
+        setWindows(await WindowsApi.list());
+      } catch (err) {
+        setError(err instanceof ApiError ? err.message : "Could not load registration windows.");
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
 
-  const handleAddWindow = (e: React.FormEvent) => {
+  const handleAddWindow = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCategory || !newOpens || !newCloses) return;
-    const newWin: RegistrationWindow = {
-      id: `w-${Date.now()}`,
-      category: newCategory,
-      opens: newOpens,
-      closes: newCloses,
-      status: "Open",
-    };
-    setWindows((prev) => [...prev, newWin]);
-    setNewCategory("");
-    setNewOpens("");
-    setNewCloses("");
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const created = await WindowsApi.create({
+        name: newCategory,
+        opensAt: new Date(newOpens).toISOString(),
+        closesAt: new Date(newCloses).toISOString(),
+      });
+      setWindows((prev) => [created, ...prev]);
+      setNewCategory("");
+      setNewOpens("");
+      setNewCloses("");
+    } catch (err) {
+      setSaveError(err instanceof ApiError ? err.message : "Could not create the window.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <StaffShell
+      requiredRoles={["Admin"]}
       pageTitle="Registration windows"
       eyebrow="FFMS federation admin"
       roleLabel="Federation admin"
-      userName="Jean Claude Niyonzima"
-      userRole="Federation admin"
-      userInitials="JN"
       navigation={<AdminNavigation />}
     >
       <div className="mb-5">
@@ -136,8 +138,13 @@ export default function WindowsPage() {
 
       <div className="grid items-start gap-6 lg:grid-cols-3">
         <div className="space-y-2 lg:col-span-2">
-          {windows.map((win) => (
-            <WindowCard key={win.id} win={win} onToggle={toggleStatus} />
+          {loading && <p className="text-xs text-slate-400">Loading windows…</p>}
+          {!loading && error && <p className="text-xs text-red-500">{error}</p>}
+          {!loading && !error && windows.length === 0 && (
+            <p className="text-xs text-slate-400">No registration windows yet.</p>
+          )}
+          {!loading && !error && windows.map((win) => (
+            <WindowCard key={win.id} win={win} />
           ))}
         </div>
 
@@ -170,9 +177,8 @@ export default function WindowsPage() {
                   </label>
                   <input
                     id="opens"
-                    type="text"
+                    type="date"
                     className="w-full rounded-md border border-slate-300 px-3 py-2 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-400"
-                    placeholder="1 Jan 2027"
                     value={newOpens}
                     onChange={(e) => setNewOpens(e.target.value)}
                     required
@@ -184,20 +190,21 @@ export default function WindowsPage() {
                   </label>
                   <input
                     id="closes"
-                    type="text"
+                    type="date"
                     className="w-full rounded-md border border-slate-300 px-3 py-2 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-400"
-                    placeholder="31 Jan 2027"
                     value={newCloses}
                     onChange={(e) => setNewCloses(e.target.value)}
                     required
                   />
                 </div>
               </div>
+              {saveError && <p className="text-xs text-red-500">{saveError}</p>}
               <button
                 type="submit"
-                className="w-full rounded-md bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-700"
+                disabled={saving}
+                className="w-full rounded-md bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50"
               >
-                Save window
+                {saving ? "Saving…" : "Save window"}
               </button>
             </form>
           </div>

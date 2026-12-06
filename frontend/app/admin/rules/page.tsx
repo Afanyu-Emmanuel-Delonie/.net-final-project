@@ -29,12 +29,10 @@ export default function RulesPage() {
 
   return (
     <StaffShell
+      requiredRoles={["Admin"]}
       pageTitle="League rules"
       eyebrow="FFMS federation admin"
       roleLabel="Federation admin"
-      userName="Jean Claude Niyonzima"
-      userRole="Federation admin"
-      userInitials="JN"
       navigation={<AdminNavigation />}
     >
       <div className="mb-5">

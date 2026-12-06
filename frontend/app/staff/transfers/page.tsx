@@ -70,12 +70,10 @@ export default function StaffTransfersPage() {
 
   return (
     <StaffShell
+      requiredRoles={["Staff"]}
       pageTitle="Transfers"
       eyebrow="FFMS operations staff"
       roleLabel="Operations staff"
-      userName="Operations Team"
-      userRole="Operations Staff"
-      userInitials="OP"
       navigation={<StaffNavigation />}
     >
       {/* Page header */}

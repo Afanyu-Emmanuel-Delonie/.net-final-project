@@ -6,12 +6,10 @@ import { StaffNavigation } from "@/components/staff/StaffNavigation";
 export default function StaffDashboardPage() {
   return (
     <StaffShell
+      requiredRoles={["Staff"]}
       pageTitle="Dashboard"
       eyebrow="FFMS operations staff"
       roleLabel="Operations staff"
-      userName="Operations Team"
-      userRole="Operations Staff"
-      userInitials="OP"
       navigation={<StaffNavigation />}
     >
       <div className="staff-page-header">
@@ -19,7 +17,7 @@ export default function StaffDashboardPage() {
           <h2>Good morning, Staff</h2>
           <p>Here is what needs your attention across the current Rwanda Premier League season.</p>
         </div>
-        <Link className="btn-ffms btn-ffms-green" href="/staff/matches/result">
+        <Link className="btn-ffms btn-ffms-green" href="/staff/matches">
           Enter a match result
         </Link>
       </div>

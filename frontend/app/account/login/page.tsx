@@ -4,27 +4,28 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AuthVisual } from "@/components/AuthVisual";
+import { roleHomePath, useAuth } from "@/lib/auth/AuthContext";
 
 export default function LoginPage() {
   const router = useRouter();
+  const { login } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // In demo mode or if email matched, route to appropriate dashboard:
-    if (email.includes("ferwafa") || email.includes("admin")) {
-      router.push("/admin/dashboard");
-    } else if (email.includes("rpl") || email.includes("league")) {
-      router.push("/league/dashboard");
-    } else if (email.includes("referee")) {
-      router.push("/referee-manager/dashboard");
-    } else if (email.includes("rayon") || email.includes("club") || email.includes("apr")) {
-      router.push("/club/dashboard");
-    } else {
-      router.push("/admin/dashboard");
+    setError(null);
+    setSubmitting(true);
+    const result = await login(email, password);
+    setSubmitting(false);
+    if (!result.ok) {
+      setError(result.error ?? "Sign in failed.");
+      return;
     }
+    router.push(roleHomePath(result.role ?? ""));
   };
 
   return (
@@ -74,8 +75,13 @@ export default function LoginPage() {
               </label>
               <Link href="/account/forgot-password">Forgot password?</Link>
             </div>
-            <button type="submit" className="btn-ffms btn-ffms-green auth-submit">
-              Sign in
+            {error && (
+              <p className="auth-error" role="alert" style={{ color: "var(--ffms-danger, #B3261E)", fontSize: ".85rem", margin: "0 0 .75rem" }}>
+                {error}
+              </p>
+            )}
+            <button type="submit" className="btn-ffms btn-ffms-green auth-submit" disabled={submitting}>
+              {submitting ? "Signing in…" : "Sign in"}
             </button>
           </form>
 
@@ -84,75 +90,37 @@ export default function LoginPage() {
           </p>
 
           <div className="demo-accounts">
-            <p className="demo-accounts__title">Demo accounts</p>
+            <p className="demo-accounts__title">Seeded accounts</p>
             <p className="demo-accounts__hint">
-              This prototype has no real sign-in yet — jump straight into a role to see its workspace.
+              Every account below shares the password <code>ChangeMe123!</code>. Select one to fill in the form.
             </p>
 
-            <div className="demo-account">
-              <span className="demo-avatar" aria-hidden="true">
-                JN
-              </span>
-              <span className="demo-account__body">
-                <strong>Jean Claude Niyonzima</strong>
-                <small>Federation admin</small>
-              </span>
-              <Link className="btn-ffms btn-ffms-outline" href="/admin/dashboard">
-                Continue
-              </Link>
-            </div>
-
-            <div className="demo-account">
-              <span className="demo-avatar" aria-hidden="true">
-                AU
-              </span>
-              <span className="demo-account__body">
-                <strong>Alice Uwase</strong>
-                <small>League manager</small>
-              </span>
-              <Link className="btn-ffms btn-ffms-outline" href="/league/dashboard">
-                Continue
-              </Link>
-            </div>
-
-            <div className="demo-account">
-              <span className="demo-avatar" aria-hidden="true">
-                DU
-              </span>
-              <span className="demo-account__body">
-                <strong>Diane Uwimana</strong>
-                <small>Club manager, Rayon Sports</small>
-              </span>
-              <Link className="btn-ffms btn-ffms-outline" href="/club/dashboard">
-                Continue
-              </Link>
-            </div>
-
-            <div className="demo-account">
-              <span className="demo-avatar" aria-hidden="true">
-                PS
-              </span>
-              <span className="demo-account__body">
-                <strong>Patrick Sendegeya</strong>
-                <small>Referee manager</small>
-              </span>
-              <Link className="btn-ffms btn-ffms-outline" href="/referee-manager/dashboard">
-                Continue
-              </Link>
-            </div>
-
-            <div className="demo-account">
-              <span className="demo-avatar" aria-hidden="true">
-                ST
-              </span>
-              <span className="demo-account__body">
-                <strong>Operations Staff</strong>
-                <small>General operations &amp; match reporting</small>
-              </span>
-              <Link className="btn-ffms btn-ffms-outline" href="/staff/dashboard">
-                Continue
-              </Link>
-            </div>
+            {[
+              { initials: "FA", name: "Admin", role: "Federation admin", email: "admin@ffms.local" },
+              { initials: "AU", name: "Alice Uwase", role: "League manager", email: "alice.uwase@ffms.local" },
+              { initials: "RS", name: "Rayon Sports Admin", role: "Club manager, Rayon Sports", email: "rayon.admin@ffms.local" },
+              { initials: "SM", name: "Solange Mukamurenzi", role: "Referee manager", email: "solange.mukamurenzi@ffms.local" },
+              { initials: "ST", name: "Staff Operations", role: "General operations & match reporting", email: "staff.ops@ffms.local" },
+            ].map((acct) => (
+              <div className="demo-account" key={acct.email}>
+                <span className="demo-avatar" aria-hidden="true">{acct.initials}</span>
+                <span className="demo-account__body">
+                  <strong>{acct.name}</strong>
+                  <small>{acct.role}</small>
+                </span>
+                <button
+                  type="button"
+                  className="btn-ffms btn-ffms-outline"
+                  onClick={() => {
+                    setEmail(acct.email);
+                    setPassword("ChangeMe123!");
+                    setError(null);
+                  }}
+                >
+                  Fill in
+                </button>
+              </div>
+            ))}
           </div>
         </div>
       </div>

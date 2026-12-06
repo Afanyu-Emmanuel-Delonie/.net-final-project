@@ -1,11 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { use, useState } from "react";
 import Link from "next/link";
 import { StaffShell } from "@/components/staff/StaffShell";
 import { StaffNavigation } from "@/components/staff/StaffNavigation";
 import { Crest } from "@/components/Crest";
-import { IconX } from "@/components/staff/icons";
+import { ClubBrand } from "@/lib/brand";
+import { IconX, IconArrowLeft } from "@/components/staff/icons";
+import { demoLeagueWorkspace } from "@/lib/services/leagueWorkspaceService";
+import { MatchRecord } from "@/types";
 
 function IconBall({ size = 16 }: { size?: number }) {
   return (
@@ -81,24 +84,33 @@ const EVENT_COLORS: Record<MatchEvent["type"], string> = {
   "Substitution": "var(--ffms-sky-ink)",
 };
 
-const HOME = { code: "RAY", name: "Rayon Sports" };
-const AWAY = { code: "POL", name: "Police FC" };
+const MATCH_STATUSES: MatchRecord["status"][] = ["Scheduled", "In play", "Result pending", "Finished", "Postponed"];
 
-const initialEvents: MatchEvent[] = [
-  { id: "e1", minute: 23, type: "Goal",        team: "home", player: "Amadou Traore" },
-  { id: "e2", minute: 41, type: "Yellow card", team: "away", player: "Eric Twagirayezu" },
-  { id: "e3", minute: 67, type: "Goal",        team: "away", player: "Claude Bizimana" },
-  { id: "e4", minute: 82, type: "Goal",        team: "home", player: "Kelvin Mushimiyimana" },
-];
+// Seed events for the one match this screen originally shipped with a worked example for.
+const SEEDED_EVENTS: Record<string, MatchEvent[]> = {
+  m1: [
+    { id: "e1", minute: 23, type: "Goal",        team: "home", player: "Amadou Traore" },
+    { id: "e2", minute: 41, type: "Yellow card", team: "away", player: "Eric Twagirayezu" },
+    { id: "e3", minute: 67, type: "Goal",        team: "away", player: "Claude Bizimana" },
+    { id: "e4", minute: 82, type: "Goal",        team: "home", player: "Kelvin Mushimiyimana" },
+  ],
+};
 
-const MATCH_STATUSES = ["Result pending", "In play", "Completed", "Abandoned", "Postponed"] as const;
-type MatchStatus = (typeof MATCH_STATUSES)[number];
+function parseScore(score: string | null): [number, number] {
+  if (!score) return [0, 0];
+  const parts = score.split(/[^0-9]+/).filter(Boolean).map(Number);
+  return [parts[0] ?? 0, parts[1] ?? 0];
+}
 
-export default function MatchResultPage() {
-  const [homeScore, setHomeScore] = useState(2);
-  const [awayScore, setAwayScore] = useState(1);
-  const [matchStatus, setMatchStatus] = useState<MatchStatus>("Result pending");
-  const [events, setEvents]           = useState<MatchEvent[]>(initialEvents);
+export default function MatchResultPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const match = demoLeagueWorkspace.matches.find((m) => m.id === id) ?? demoLeagueWorkspace.matches[0];
+
+  const [initialHome, initialAway] = parseScore(match.score);
+  const [homeScore, setHomeScore] = useState(initialHome);
+  const [awayScore, setAwayScore] = useState(initialAway);
+  const [matchStatus, setMatchStatus] = useState<MatchRecord["status"]>(match.status);
+  const [events, setEvents]           = useState<MatchEvent[]>(SEEDED_EVENTS[match.id] ?? []);
   const [saved, setSaved]             = useState(false);
   const [modalOpen, setModalOpen]     = useState(false);
 
@@ -109,6 +121,9 @@ export default function MatchResultPage() {
     player: "",
     detail: "",
   });
+
+  const homeName = ClubBrand.nameFor(match.homeCode);
+  const awayName = ClubBrand.nameFor(match.awayCode);
 
   const homeGoals = events.filter((e) => e.type === "Goal" && e.team === "home").length;
   const awayGoals = events.filter((e) => e.type === "Goal" && e.team === "away").length;
@@ -141,22 +156,24 @@ export default function MatchResultPage() {
   };
 
   const statusBadgeClass =
-    matchStatus === "Completed"      ? "staff-status--approved"  :
+    matchStatus === "Finished"       ? "staff-status--approved"  :
     matchStatus === "In play"        ? "staff-status--inplay"    :
-    matchStatus === "Abandoned"      ? "staff-status--rejected"  :
     matchStatus === "Postponed"      ? "staff-status--rejected"  :
-                                       "staff-status--pending";
+    matchStatus === "Result pending" ? "staff-status--completed" :
+                                       "staff-status--scheduled";
 
   return (
     <StaffShell
+      requiredRoles={["Staff"]}
       pageTitle="Match result"
       eyebrow="FFMS operations staff"
       roleLabel="Operations staff"
-      userName="Operations Team"
-      userRole="Operations Staff"
-      userInitials="OP"
       navigation={<StaffNavigation />}
     >
+      <Link className="btn btn-outline-primary btn-sm mb-3 d-inline-flex align-items-center gap-1" href="/staff/matches">
+        <IconArrowLeft size={14} /> Back to matches
+      </Link>
+
       <div className="staff-page-header">
         <div>
           <h2>Enter match result</h2>
@@ -175,8 +192,8 @@ export default function MatchResultPage() {
         {/* ── Scoreboard ── */}
         <section className="staff-card mb-4" aria-labelledby="scoreboard-title">
           <div className="staff-card__header">
-            <h3 id="scoreboard-title">Matchday 9 · 28 November 2026</h3>
-            <span className="staff-help">Kigali Pelé Stadium · 15:00 · Ref: Alice Mukamana</span>
+            <h3 id="scoreboard-title">Matchday {match.matchday} · {match.displayTime}</h3>
+            <span className="staff-help">{match.stadium} · Ref: {match.referee ?? "Unassigned"}</span>
           </div>
           <div className="staff-card__body">
             {/* Teams + score */}
@@ -191,9 +208,9 @@ export default function MatchResultPage() {
             >
               {/* Home */}
               <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: ".5rem" }}>
-                <Crest code={HOME.code} />
+                <Crest code={match.homeCode} />
                 <span style={{ fontFamily: "var(--ffms-font-display)", fontWeight: 700, fontSize: "1rem", textAlign: "center" }}>
-                  {HOME.name}
+                  {homeName}
                 </span>
                 <span style={{ color: "var(--ffms-muted)", fontSize: ".78rem" }}>Home</span>
               </div>
@@ -256,9 +273,9 @@ export default function MatchResultPage() {
 
               {/* Away */}
               <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: ".5rem" }}>
-                <Crest code={AWAY.code} />
+                <Crest code={match.awayCode} />
                 <span style={{ fontFamily: "var(--ffms-font-display)", fontWeight: 700, fontSize: "1rem", textAlign: "center" }}>
-                  {AWAY.name}
+                  {awayName}
                 </span>
                 <span style={{ color: "var(--ffms-muted)", fontSize: ".78rem" }}>Away</span>
               </div>
@@ -288,7 +305,7 @@ export default function MatchResultPage() {
                 id="matchStatus"
                 className="form-select"
                 value={matchStatus}
-                onChange={(e) => setMatchStatus(e.target.value as MatchStatus)}
+                onChange={(e) => setMatchStatus(e.target.value as MatchRecord["status"])}
                 required
               >
                 {MATCH_STATUSES.map((s) => (
@@ -372,7 +389,7 @@ export default function MatchResultPage() {
                         </div>
                         <div style={{ display: "flex", alignItems: "center", gap: ".5rem", marginTop: ".15rem" }}>
                           <span style={{ color: "var(--ffms-muted)", fontSize: ".75rem" }}>
-                            {ev.type} · {isHome ? HOME.name : AWAY.name}
+                            {ev.type} · {isHome ? homeName : awayName}
                           </span>
                           {ev.detail && (
                             <span style={{ color: "var(--ffms-muted)", fontSize: ".75rem" }}>· {ev.detail}</span>
@@ -401,7 +418,7 @@ export default function MatchResultPage() {
 
         {/* Actions */}
         <div className="d-flex justify-content-end gap-2 mb-4">
-          <Link className="btn btn-outline-secondary" href="/staff/dashboard">
+          <Link className="btn btn-outline-secondary" href="/staff/matches">
             Cancel
           </Link>
           <button type="submit" className="btn-ffms btn-ffms-green">
@@ -497,8 +514,8 @@ export default function MatchResultPage() {
                           gap: ".4rem",
                         }}
                       >
-                        <Crest code={side === "home" ? HOME.code : AWAY.code} />
-                        {side === "home" ? HOME.name : AWAY.name}
+                        <Crest code={side === "home" ? match.homeCode : match.awayCode} />
+                        {side === "home" ? homeName : awayName}
                       </button>
                     ))}
                   </div>
