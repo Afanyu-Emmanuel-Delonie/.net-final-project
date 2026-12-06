@@ -49,6 +49,8 @@ body {
 /* Header: solid by default; transparent-over-hero only on pages with a hero (.has-hero) */
 
 .site-header {
+    position: sticky;
+    top: 0;
     z-index: 100;
     background: var(--ffms-white);
     border-bottom: 1px solid var(--ffms-line);
@@ -796,27 +798,8 @@ body {
 
 .st2-divider--rel { color: var(--ffms-red); }
 
-/* responsive: collapse GF/GA on medium screens too */
-@media (max-width: 900px) and (min-width: 641px) {
-    .st2-cols,
-    .st2-row {
-        grid-template-columns: 2rem 1fr 1.8rem 1.8rem 1.8rem 1.8rem 2.2rem 2.6rem;
-    }
-
-    .st2-hide-sm { display: none; }
-
-    .st2-row__name { display: none; }
-    .st2-row__code {
-        display: inline;
-        font-weight: 700;
-        font-size: .82rem;
-    }
-
-    .st2-cols__club { padding-left: .3rem; }
-}
-
-/* responsive: collapse GF/GA on small screens, show shortcode instead of full name */
-@media (max-width: 640px) {
+/* responsive standings: collapse GF/GA and show shortcode below 760px */
+@media (max-width: 760px) {
     .st2-cols,
     .st2-row {
         grid-template-columns: 2rem 1fr 1.8rem 1.8rem 1.8rem 1.8rem 2.2rem 2.6rem;

@@ -4,57 +4,152 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { StaffShell } from "@/components/staff/StaffShell";
 import { StaffNavigation } from "@/components/staff/StaffNavigation";
+import { Crest } from "@/components/Crest";
+import { IconX } from "@/components/staff/icons";
+
+function IconBall({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" fill="#1a1a1a" />
+      {/* pentagon patches */}
+      <polygon points="12,5 14.5,7.5 13.5,10.5 10.5,10.5 9.5,7.5" fill="white" opacity="0.9" />
+      <polygon points="5.5,9.5 8.5,9 10,11.5 8.5,14 5.5,13" fill="white" opacity="0.9" />
+      <polygon points="18.5,9.5 15.5,9 14,11.5 15.5,14 18.5,13" fill="white" opacity="0.9" />
+      <polygon points="8,17.5 9,14.5 12,14 15,14.5 16,17.5 12,19" fill="white" opacity="0.9" />
+      {/* seam lines */}
+      <line x1="12" y1="5" x2="12" y2="3" stroke="white" strokeWidth="0.8" opacity="0.5" />
+      <line x1="14.5" y1="7.5" x2="18.5" y2="9.5" stroke="white" strokeWidth="0.8" opacity="0.5" />
+      <line x1="9.5" y1="7.5" x2="5.5" y2="9.5" stroke="white" strokeWidth="0.8" opacity="0.5" />
+      <line x1="8.5" y1="14" x2="8" y2="17.5" stroke="white" strokeWidth="0.8" opacity="0.5" />
+      <line x1="15.5" y1="14" x2="16" y2="17.5" stroke="white" strokeWidth="0.8" opacity="0.5" />
+      <circle cx="12" cy="12" r="9" fill="none" stroke="#1a1a1a" strokeWidth="0.5" />
+    </svg>
+  );
+}
+
+function IconCardYellow({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="5" y="2" width="14" height="20" rx="2.5" fill="#FBBF24" />
+      <rect x="5" y="2" width="14" height="20" rx="2.5" fill="none" stroke="#D97706" strokeWidth="1" />
+    </svg>
+  );
+}
+
+function IconCardRed({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="5" y="2" width="14" height="20" rx="2.5" fill="#EF4444" />
+      <rect x="5" y="2" width="14" height="20" rx="2.5" fill="none" stroke="#B91C1C" strokeWidth="1" />
+    </svg>
+  );
+}
+
+function IconSub({ size = 16, color = "currentColor" }: { size?: number; color?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {/* arrow up (player on) — green */}
+      <path d="M17 3v11" stroke="#16a34a" strokeWidth={2.2} />
+      <path d="M13.5 7.5 17 3l3.5 4.5" stroke="#16a34a" strokeWidth={2.2} />
+      {/* arrow down (player off) — red */}
+      <path d="M7 21V10" stroke="#EF4444" strokeWidth={2.2} />
+      <path d="M3.5 16.5 7 21l3.5-4.5" stroke="#EF4444" strokeWidth={2.2} />
+    </svg>
+  );
+}
 
 interface MatchEvent {
   id: string;
   minute: number;
   type: "Goal" | "Yellow card" | "Red card" | "Substitution";
-  team: string;
+  team: "home" | "away";
   player: string;
+  detail?: string;
 }
 
+const EVENT_ICON_NODES: Record<MatchEvent["type"], React.ReactNode> = {
+  "Goal":         <IconBall size={18} />,
+  "Yellow card":  <IconCardYellow size={14} />,
+  "Red card":     <IconCardRed size={14} />,
+  "Substitution": <IconSub size={17} />,
+};
+
+const EVENT_COLORS: Record<MatchEvent["type"], string> = {
+  "Goal":         "var(--ffms-green)",
+  "Yellow card":  "#D97706",
+  "Red card":     "var(--bs-danger)",
+  "Substitution": "var(--ffms-sky-ink)",
+};
+
+const HOME = { code: "RAY", name: "Rayon Sports" };
+const AWAY = { code: "POL", name: "Police FC" };
+
 const initialEvents: MatchEvent[] = [
-  { id: "e1", minute: 23, type: "Goal", team: "Rayon Sports", player: "Amadou Traore" },
-  { id: "e2", minute: 41, type: "Yellow card", team: "Police FC", player: "Eric Twagirayezu" },
-  { id: "e3", minute: 67, type: "Goal", team: "Police FC", player: "Claude Bizimana" },
-  { id: "e4", minute: 82, type: "Goal", team: "Rayon Sports", player: "Kelvin Mushimiyimana" },
+  { id: "e1", minute: 23, type: "Goal",        team: "home", player: "Amadou Traore" },
+  { id: "e2", minute: 41, type: "Yellow card", team: "away", player: "Eric Twagirayezu" },
+  { id: "e3", minute: 67, type: "Goal",        team: "away", player: "Claude Bizimana" },
+  { id: "e4", minute: 82, type: "Goal",        team: "home", player: "Kelvin Mushimiyimana" },
 ];
 
+const MATCH_STATUSES = ["Result pending", "In play", "Completed", "Abandoned", "Postponed"] as const;
+type MatchStatus = (typeof MATCH_STATUSES)[number];
+
 export default function MatchResultPage() {
-  const [homeScore, setHomeScore] = useState<number>(2);
-  const [awayScore, setAwayScore] = useState<number>(1);
-  const [status, setStatus] = useState("Completed");
-  const [events, setEvents] = useState<MatchEvent[]>(initialEvents);
-  const [newEventModal, setNewEventModal] = useState(false);
-  const [eventMin, setEventMin] = useState<number>(45);
-  const [eventType, setEventType] = useState<MatchEvent["type"]>("Goal");
-  const [eventTeam, setEventTeam] = useState("Rayon Sports");
-  const [eventPlayer, setEventPlayer] = useState("");
-  const [saved, setSaved] = useState(false);
+  const [homeScore, setHomeScore] = useState(2);
+  const [awayScore, setAwayScore] = useState(1);
+  const [matchStatus, setMatchStatus] = useState<MatchStatus>("Result pending");
+  const [events, setEvents]           = useState<MatchEvent[]>(initialEvents);
+  const [saved, setSaved]             = useState(false);
+  const [modalOpen, setModalOpen]     = useState(false);
+
+  const [form, setForm] = useState({
+    minute: 45,
+    type: "Goal" as MatchEvent["type"],
+    team: "home" as "home" | "away",
+    player: "",
+    detail: "",
+  });
+
+  const homeGoals = events.filter((e) => e.type === "Goal" && e.team === "home").length;
+  const awayGoals = events.filter((e) => e.type === "Goal" && e.team === "away").length;
 
   const handleAddEvent = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!eventPlayer) return;
-    const item: MatchEvent = {
-      id: `ev-${Date.now()}`,
-      minute: eventMin,
-      type: eventType,
-      team: eventTeam,
-      player: eventPlayer,
-    };
-    setEvents((prev) => [...prev, item].sort((a, b) => a.minute - b.minute));
-    setNewEventModal(false);
-    setEventPlayer("");
+    if (!form.player) return;
+    setEvents((prev) =>
+      [...prev, { id: `ev-${Date.now()}`, ...form }].sort((a, b) => a.minute - b.minute)
+    );
+    if (form.type === "Goal") {
+      if (form.team === "home") setHomeScore((s) => s + 1);
+      else setAwayScore((s) => s + 1);
+    }
+    setModalOpen(false);
+    setForm({ minute: 45, type: "Goal", team: "home", player: "", detail: "" });
   };
 
-  const handleSaveResult = (e: React.FormEvent) => {
+  const removeEvent = (ev: MatchEvent) => {
+    setEvents((prev) => prev.filter((x) => x.id !== ev.id));
+    if (ev.type === "Goal") {
+      if (ev.team === "home") setHomeScore((s) => Math.max(0, s - 1));
+      else setAwayScore((s) => Math.max(0, s - 1));
+    }
+  };
+
+  const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     setSaved(true);
   };
 
+  const statusBadgeClass =
+    matchStatus === "Completed"      ? "staff-status--approved"  :
+    matchStatus === "In play"        ? "staff-status--inplay"    :
+    matchStatus === "Abandoned"      ? "staff-status--rejected"  :
+    matchStatus === "Postponed"      ? "staff-status--rejected"  :
+                                       "staff-status--pending";
+
   return (
     <StaffShell
-      pageTitle="Enter match result"
+      pageTitle="Match result"
       eyebrow="FFMS operations staff"
       roleLabel="Operations staff"
       userName="Operations Team"
@@ -65,232 +160,383 @@ export default function MatchResultPage() {
       <div className="staff-page-header">
         <div>
           <h2>Enter match result</h2>
-          <p>Record the final score and match events for the fixture assigned to you.</p>
+          <p>Record the final score and match events — this updates the live standings.</p>
         </div>
-        <span className="staff-status staff-status--pending">Result pending</span>
+        <span className={`staff-status ${statusBadgeClass}`}>{matchStatus}</span>
       </div>
 
       {saved && (
         <div className="alert alert-success mb-4" role="alert">
-          <strong>Match result submitted!</strong> Score {homeScore}–{awayScore} and events have been published to the league standings.
+          <strong>Result submitted.</strong> Score {homeScore}–{awayScore} has been published to the league standings.
         </div>
       )}
 
-      <form onSubmit={handleSaveResult}>
-        <section className="staff-card mb-4" aria-labelledby="match-details-title">
+      <form onSubmit={handleSave}>
+        {/* ── Scoreboard ── */}
+        <section className="staff-card mb-4" aria-labelledby="scoreboard-title">
           <div className="staff-card__header">
-            <h3 id="match-details-title">Rayon Sports v Police FC</h3>
-            <span className="staff-help">Matchday 9 · 28 November 2026</span>
+            <h3 id="scoreboard-title">Matchday 9 · 28 November 2026</h3>
+            <span className="staff-help">Kigali Pelé Stadium · 15:00 · Ref: Alice Mukamana</span>
           </div>
           <div className="staff-card__body">
-            <p className="staff-help mb-3">Kigali Pelé Stadium · Kick-off 15:00 · Referee: Alice Mukamana</p>
-            <div className="row g-3 align-items-end">
-              <div className="col-6 col-md-4">
-                <label className="form-label" htmlFor="homeScore">
-                  Rayon Sports score *
-                </label>
+            {/* Teams + score */}
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "1fr auto 1fr",
+                alignItems: "center",
+                gap: "1.5rem",
+                padding: "1.25rem 0",
+              }}
+            >
+              {/* Home */}
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: ".5rem" }}>
+                <Crest code={HOME.code} />
+                <span style={{ fontFamily: "var(--ffms-font-display)", fontWeight: 700, fontSize: "1rem", textAlign: "center" }}>
+                  {HOME.name}
+                </span>
+                <span style={{ color: "var(--ffms-muted)", fontSize: ".78rem" }}>Home</span>
+              </div>
+
+              {/* Score inputs */}
+              <div style={{ display: "flex", alignItems: "center", gap: ".75rem" }}>
                 <input
-                  className="form-control form-control-lg text-center font-monospace fw-bold"
                   id="homeScore"
                   type="number"
-                  min="0"
-                  max="99"
+                  min={0}
+                  max={99}
                   value={homeScore}
                   onChange={(e) => setHomeScore(Number(e.target.value))}
                   required
+                  aria-label="Home score"
+                  style={{
+                    width: "3.5rem",
+                    textAlign: "center",
+                    fontFamily: "var(--ffms-font-display)",
+                    fontSize: "2rem",
+                    fontWeight: 800,
+                    border: "2px solid var(--ffms-line)",
+                    borderRadius: "var(--ffms-radius)",
+                    padding: ".25rem",
+                    color: "var(--ffms-ink)",
+                  }}
                 />
-              </div>
-              <div className="col-6 col-md-4">
-                <label className="form-label" htmlFor="awayScore">
-                  Police FC score *
-                </label>
+                <span
+                  style={{
+                    fontFamily: "var(--ffms-font-display)",
+                    fontSize: "1.5rem",
+                    fontWeight: 800,
+                    color: "var(--ffms-muted)",
+                  }}
+                >
+                  –
+                </span>
                 <input
-                  className="form-control form-control-lg text-center font-monospace fw-bold"
                   id="awayScore"
                   type="number"
-                  min="0"
-                  max="99"
+                  min={0}
+                  max={99}
                   value={awayScore}
                   onChange={(e) => setAwayScore(Number(e.target.value))}
                   required
+                  aria-label="Away score"
+                  style={{
+                    width: "3.5rem",
+                    textAlign: "center",
+                    fontFamily: "var(--ffms-font-display)",
+                    fontSize: "2rem",
+                    fontWeight: 800,
+                    border: "2px solid var(--ffms-line)",
+                    borderRadius: "var(--ffms-radius)",
+                    padding: ".25rem",
+                    color: "var(--ffms-ink)",
+                  }}
                 />
               </div>
-              <div className="col-md-4">
-                <label className="form-label" htmlFor="matchStatus">
-                  Match status *
-                </label>
-                <select
-                  className="form-select form-select-lg"
-                  id="matchStatus"
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value)}
-                  required
-                >
-                  <option value="Completed">Completed</option>
-                  <option value="In play">In play</option>
-                  <option value="Abandoned">Abandoned</option>
-                  <option value="Postponed">Postponed</option>
-                </select>
+
+              {/* Away */}
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: ".5rem" }}>
+                <Crest code={AWAY.code} />
+                <span style={{ fontFamily: "var(--ffms-font-display)", fontWeight: 700, fontSize: "1rem", textAlign: "center" }}>
+                  {AWAY.name}
+                </span>
+                <span style={{ color: "var(--ffms-muted)", fontSize: ".78rem" }}>Away</span>
               </div>
             </div>
+
+            {/* Goals from events (read-only tally) */}
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                padding: ".6rem .75rem",
+                background: "var(--ffms-surface)",
+                borderRadius: "var(--ffms-radius)",
+                fontSize: ".8rem",
+                color: "var(--ffms-muted)",
+                marginBottom: "1rem",
+              }}
+            >
+              <span>Goals from events: <strong style={{ color: "var(--ffms-ink)" }}>{homeGoals}</strong></span>
+              <span>Goals from events: <strong style={{ color: "var(--ffms-ink)" }}>{awayGoals}</strong></span>
+            </div>
+
+            {/* Match status */}
+            <div style={{ maxWidth: 280 }}>
+              <label className="form-label" htmlFor="matchStatus">Match status</label>
+              <select
+                id="matchStatus"
+                className="form-select"
+                value={matchStatus}
+                onChange={(e) => setMatchStatus(e.target.value as MatchStatus)}
+                required
+              >
+                {MATCH_STATUSES.map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
+            </div>
           </div>
         </section>
 
+        {/* ── Events timeline ── */}
         <section className="staff-card mb-4" aria-labelledby="events-title">
           <div className="staff-card__header">
-            <div>
-              <h3 id="events-title">Match events</h3>
-              <p className="staff-help mb-0">Add each event in the order it happened.</p>
-            </div>
-            <button
-              className="btn btn-outline-primary"
-              type="button"
-              onClick={() => setNewEventModal(true)}
-            >
-              Add event
+            <h3 id="events-title">
+              Match events <span className="staff-help">({events.length})</span>
+            </h3>
+            <button type="button" className="btn btn-outline-primary btn-sm" onClick={() => setModalOpen(true)}>
+              + Add event
             </button>
           </div>
+
           <div className="staff-card__body">
-            <div className="staff-table-wrap">
-              <table className="table staff-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Minute</th>
-                    <th scope="col">Event</th>
-                    <th scope="col">Team</th>
-                    <th scope="col">Player</th>
-                    <th scope="col">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {events.map((ev) => (
-                    <tr key={ev.id}>
-                      <td className="fw-bold font-monospace">{ev.minute}&apos;</td>
-                      <td>
+            {events.length === 0 ? (
+              <p className="staff-empty" style={{ padding: "1.5rem 0" }}>No events recorded yet.</p>
+            ) : (
+              <ol className="timeline" style={{ listStyle: "none", padding: 0, margin: 0 }}>
+                {events.map((ev) => {
+                  const isHome = ev.team === "home";
+                  return (
+                    <li key={ev.id} style={{ position: "relative", display: "flex", gap: ".75rem", paddingBottom: ".85rem" }}>
+                      {/* Connector line */}
+                      {ev.id !== events[events.length - 1].id && (
                         <span
-                          className={`badge ${
-                            ev.type === "Goal"
-                              ? "bg-success"
-                              : ev.type === "Yellow card"
-                              ? "bg-warning text-dark"
-                              : ev.type === "Red card"
-                              ? "bg-danger"
-                              : "bg-info text-dark"
-                          }`}
-                        >
-                          {ev.type}
-                        </span>
-                      </td>
-                      <td>{ev.team}</td>
-                      <td>{ev.player}</td>
-                      <td>
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-link text-danger p-0 text-decoration-none"
-                          onClick={() => setEvents((prev) => prev.filter((x) => x.id !== ev.id))}
-                        >
-                          Remove
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                          style={{
+                            position: "absolute",
+                            left: "1.05rem",
+                            top: "1.6rem",
+                            bottom: 0,
+                            width: 1,
+                            background: "var(--ffms-line)",
+                          }}
+                        />
+                      )}
+
+                      {/* Icon dot */}
+                      <span
+                        style={{
+                          display: "grid",
+                          placeItems: "center",
+                          flexShrink: 0,
+                          width: "2.1rem",
+                          height: "2.1rem",
+                          borderRadius: "50%",
+                          background: `color-mix(in srgb, ${EVENT_COLORS[ev.type]} 14%, var(--ffms-white))`,
+                          border: `1.5px solid color-mix(in srgb, ${EVENT_COLORS[ev.type]} 35%, transparent)`,
+                          fontSize: ".9rem",
+                        }}
+                        aria-hidden="true"
+                      >
+                        {EVENT_ICON_NODES[ev.type]}
+                      </span>
+
+                      {/* Content */}
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: ".5rem" }}>
+                          <span style={{ fontWeight: 600, fontSize: ".9rem", color: "var(--ffms-ink)" }}>
+                            {ev.player}
+                          </span>
+                          <span
+                            style={{
+                              fontFamily: "var(--ffms-font-display)",
+                              fontWeight: 800,
+                              fontSize: ".85rem",
+                              color: EVENT_COLORS[ev.type],
+                              fontVariantNumeric: "tabular-nums",
+                              flexShrink: 0,
+                            }}
+                          >
+                            {ev.minute}&apos;
+                          </span>
+                        </div>
+                        <div style={{ display: "flex", alignItems: "center", gap: ".5rem", marginTop: ".15rem" }}>
+                          <span style={{ color: "var(--ffms-muted)", fontSize: ".75rem" }}>
+                            {ev.type} · {isHome ? HOME.name : AWAY.name}
+                          </span>
+                          {ev.detail && (
+                            <span style={{ color: "var(--ffms-muted)", fontSize: ".75rem" }}>· {ev.detail}</span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Remove */}
+                      <button
+                        type="button"
+                        className="staff-icon-btn staff-icon-btn--reject"
+                        style={{ flexShrink: 0, alignSelf: "center" }}
+                        title="Remove event"
+                        aria-label={`Remove ${ev.type} by ${ev.player}`}
+                        onClick={() => removeEvent(ev)}
+                      >
+                        <IconX size={13} />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
           </div>
         </section>
 
+        {/* Actions */}
         <div className="d-flex justify-content-end gap-2 mb-4">
           <Link className="btn btn-outline-secondary" href="/staff/dashboard">
-            Back
+            Cancel
           </Link>
           <button type="submit" className="btn-ffms btn-ffms-green">
-            Submit match result
+            Submit result
           </button>
         </div>
       </form>
 
-      {/* Add event modal */}
-      {newEventModal && (
+      {/* ── Add event modal ── */}
+      {modalOpen && (
         <div
-          className="modal fade show d-block"
-          tabIndex={-1}
-          style={{ backgroundColor: "rgba(0,0,0,0.5)" }}
+          className="staff-modal-backdrop"
+          onClick={(e) => e.target === e.currentTarget && setModalOpen(false)}
         >
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content">
-              <form onSubmit={handleAddEvent}>
-                <div className="modal-header">
-                  <h2 className="modal-title fs-5">Add match event</h2>
-                  <button
-                    type="button"
-                    className="btn-close"
-                    onClick={() => setNewEventModal(false)}
+          <div className="staff-modal" role="dialog" aria-modal="true" aria-labelledby="event-modal-title">
+            <form onSubmit={handleAddEvent}>
+              <div className="d-flex align-items-center justify-content-between mb-3">
+                <h3 id="event-modal-title" style={{ margin: 0 }}>Add match event</h3>
+                <button type="button" className="btn-close" aria-label="Close" onClick={() => setModalOpen(false)} />
+              </div>
+
+              <div className="row g-3">
+                <div className="col-4">
+                  <label className="form-label">Minute</label>
+                  <input
+                    className="form-control"
+                    type="number"
+                    min={1}
+                    max={120}
+                    value={form.minute}
+                    onChange={(e) => setForm({ ...form, minute: Number(e.target.value) })}
+                    required
                   />
                 </div>
-                <div className="modal-body">
-                  <div className="mb-3">
-                    <label className="form-label">Minute</label>
-                    <input
-                      className="form-control"
-                      type="number"
-                      min="1"
-                      max="120"
-                      value={eventMin}
-                      onChange={(e) => setEventMin(Number(e.target.value))}
-                      required
-                    />
+                <div className="col-8">
+                  <label className="form-label">Event type</label>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: ".4rem" }}>
+                    {([
+                      { value: "Goal",         icon: <IconBall size={16} />,        label: "Goal" },
+                      { value: "Yellow card",  icon: <IconCardYellow size={13} />,  label: "Yellow card" },
+                      { value: "Red card",     icon: <IconCardRed size={13} />,     label: "Red card" },
+                      { value: "Substitution", icon: <IconSub size={15} />,         label: "Substitution" },
+                    ] as { value: MatchEvent["type"]; icon: React.ReactNode; label: string }[]).map(({ value, icon, label }) => (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => setForm({ ...form, type: value })}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: ".4rem",
+                          padding: ".45rem .6rem",
+                          borderRadius: "var(--ffms-radius)",
+                          border: `2px solid ${
+                            form.type === value ? "var(--ffms-green)" : "var(--ffms-line)"
+                          }`,
+                          background: form.type === value
+                            ? "color-mix(in srgb, var(--ffms-green) 10%, white)"
+                            : "var(--ffms-white)",
+                          fontWeight: 600,
+                          fontSize: ".8rem",
+                          cursor: "pointer",
+                          color: form.type === value ? "var(--ffms-green-dark)" : "var(--ffms-ink)",
+                        }}
+                      >
+                        {icon}
+                        {label}
+                      </button>
+                    ))}
                   </div>
-                  <div className="mb-3">
-                    <label className="form-label">Event type</label>
-                    <select
-                      className="form-select"
-                      value={eventType}
-                      onChange={(e) => setEventType(e.target.value as MatchEvent["type"])}
-                    >
-                      <option value="Goal">Goal</option>
-                      <option value="Yellow card">Yellow card</option>
-                      <option value="Red card">Red card</option>
-                      <option value="Substitution">Substitution</option>
-                    </select>
+                </div>
+                <div className="col-12">
+                  <label className="form-label">Team</label>
+                  <div className="d-flex gap-2">
+                    {(["home", "away"] as const).map((side) => (
+                      <button
+                        key={side}
+                        type="button"
+                        onClick={() => setForm({ ...form, team: side })}
+                        style={{
+                          flex: 1,
+                          padding: ".5rem",
+                          borderRadius: "var(--ffms-radius)",
+                          border: `2px solid ${form.team === side ? "var(--ffms-green)" : "var(--ffms-line)"}`,
+                          background: form.team === side ? "color-mix(in srgb, var(--ffms-green) 10%, white)" : "var(--ffms-white)",
+                          fontWeight: 600,
+                          fontSize: ".85rem",
+                          cursor: "pointer",
+                          color: form.team === side ? "var(--ffms-green-dark)" : "var(--ffms-muted)",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          gap: ".4rem",
+                        }}
+                      >
+                        <Crest code={side === "home" ? HOME.code : AWAY.code} />
+                        {side === "home" ? HOME.name : AWAY.name}
+                      </button>
+                    ))}
                   </div>
-                  <div className="mb-3">
-                    <label className="form-label">Team</label>
-                    <select
-                      className="form-select"
-                      value={eventTeam}
-                      onChange={(e) => setEventTeam(e.target.value)}
-                    >
-                      <option value="Rayon Sports">Rayon Sports</option>
-                      <option value="Police FC">Police FC</option>
-                    </select>
-                  </div>
-                  <div className="mb-3">
-                    <label className="form-label">Player name</label>
+                </div>
+                <div className="col-12">
+                  <label className="form-label">Player name</label>
+                  <input
+                    className="form-control"
+                    type="text"
+                    placeholder="e.g. Claude Bizimana"
+                    value={form.player}
+                    onChange={(e) => setForm({ ...form, player: e.target.value })}
+                    required
+                  />
+                </div>
+                {form.type === "Substitution" && (
+                  <div className="col-12">
+                    <label className="form-label">Player off (optional)</label>
                     <input
                       className="form-control"
                       type="text"
-                      placeholder="e.g. Claude Bizimana"
-                      value={eventPlayer}
-                      onChange={(e) => setEventPlayer(e.target.value)}
-                      required
+                      placeholder="e.g. Haruna Niyonzima"
+                      value={form.detail}
+                      onChange={(e) => setForm({ ...form, detail: e.target.value })}
                     />
                   </div>
-                </div>
-                <div className="modal-footer">
-                  <button
-                    type="button"
-                    className="btn btn-outline-secondary"
-                    onClick={() => setNewEventModal(false)}
-                  >
-                    Cancel
-                  </button>
-                  <button type="submit" className="btn btn-primary">
-                    Add event
-                  </button>
-                </div>
-              </form>
-            </div>
+                )}
+              </div>
+
+              <div className="staff-modal__actions mt-3">
+                <button type="button" className="btn btn-outline-secondary" onClick={() => setModalOpen(false)}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary">
+                  Add event
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

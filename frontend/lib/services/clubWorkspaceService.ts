@@ -26,9 +26,12 @@ const initialPlayers: PlayerRecord[] = [
 ];
 
 const initialTransfers: ClubTransferRequest[] = [
-  { id: "t1", playerName: "Ange Niyibizi", movement: "Transfer in", otherClub: "Free agent", status: "Pending FERWAFA", direction: "Outgoing" },
-  { id: "t2", playerName: "Yannick Bizimana", movement: "Loan out", otherClub: "Gicumbi FC", status: "Awaiting their response", direction: "Outgoing" },
-  { id: "t3", playerName: "Christian Mugabo", movement: "Loan in request", otherClub: "APR FC", status: "Action needed", direction: "Incoming" },
+  { id: "t1", playerName: "Ange Niyibizi",      movement: "Transfer in",      otherClub: "Free agent",  status: "Pending FERWAFA",       direction: "Incoming" },
+  { id: "t2", playerName: "Yannick Bizimana",   movement: "Loan out",         otherClub: "Gicumbi FC",  status: "Awaiting their response", direction: "Outgoing" },
+  { id: "t3", playerName: "Christian Mugabo",   movement: "Loan in request",  otherClub: "APR FC",      status: "Action needed",          direction: "Incoming" },
+  { id: "t4", playerName: "Kelvin Mushimiyimana", movement: "Transfer out",   otherClub: "Police FC",   status: "Approved",               direction: "Outgoing" },
+  { id: "t5", playerName: "Mohamed Keita",      movement: "Transfer in",      otherClub: "AS Kigali",   status: "Approved",               direction: "Incoming" },
+  { id: "t6", playerName: "Divin Ishimwe",       movement: "Loan out",        otherClub: "Musanze FC",  status: "Rejected",               direction: "Outgoing" },
 ];
 
 const initialActionItems: ActionItem[] = [

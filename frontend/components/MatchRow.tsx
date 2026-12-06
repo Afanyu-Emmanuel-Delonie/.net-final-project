@@ -44,10 +44,10 @@ export function MatchRow({ match: m }: { match: MatchRecord }) {
         </span>
         <span className="match-row__squads">
           <span className={`staff-status ${m.squadHome ? "staff-status--approved" : "staff-status--rejected"}`}>
-            {homeName.split(" ")[0]} {m.squadHome ? "squad in" : "squad missing"}
+            {m.homeCode} {m.squadHome ? "✓" : "missing"}
           </span>
           <span className={`staff-status ${m.squadAway ? "staff-status--approved" : "staff-status--rejected"}`}>
-            {awayName.split(" ")[0]} {m.squadAway ? "squad in" : "squad missing"}
+            {m.awayCode} {m.squadAway ? "✓" : "missing"}
           </span>
         </span>
       </div>
