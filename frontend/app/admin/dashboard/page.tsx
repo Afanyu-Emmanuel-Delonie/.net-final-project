@@ -4,7 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { StaffShell } from "@/components/staff/StaffShell";
 import { AdminNavigation } from "@/components/staff/AdminNavigation";
-import { demoAdminWorkspace } from "@/lib/services/adminWorkspaceService";
+import { useAdminWorkspace } from "@/lib/hooks/useAdminWorkspace";
 import {
   RegistrationsBarChart,
   LicenseDonut,
@@ -12,8 +12,16 @@ import {
 } from "@/components/staff/DashboardCharts";
 
 export default function AdminDashboardPage() {
-  const w = demoAdminWorkspace;
+  const { workspace: w, loading, error } = useAdminWorkspace();
   const s = w.summary;
+
+  if (loading || error) {
+    return (
+      <StaffShell requiredRoles={["Admin"]} pageTitle="Dashboard" eyebrow="FFMS · Federation admin" roleLabel="Federation admin" navigation={<AdminNavigation />}>
+        <div className="staff-empty"><strong>{error ?? "Loading dashboard…"}</strong></div>
+      </StaffShell>
+    );
+  }
 
   /* bar chart data: pending registrations per club */
   const regByClub = Object.values(
@@ -155,7 +163,7 @@ export default function AdminDashboardPage() {
                   <li key={t.id} className="staff-list__item">
                     <div>
                       <strong>{t.playerName}</strong>
-                      <small>{t.fromClub} → {t.toClub} · {t.kind}</small>
+                      <small>{t.fromClub} → {t.toClub} · {t.submitted}</small>
                     </div>
                     <span className="staff-status staff-status--scheduled">Transfer</span>
                   </li>

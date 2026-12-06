@@ -4,4 +4,5 @@ obj/
 *.user
 appsettings.Development.json
 appsettings.Local.json
+.env
 *.db

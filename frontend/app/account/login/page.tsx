@@ -11,7 +11,6 @@ export default function LoginPage() {
   const { login } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -65,14 +64,7 @@ export default function LoginPage() {
               />
             </div>
             <div className="auth-row-split">
-              <label className="auth-check">
-                <input
-                  type="checkbox"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                />{" "}
-                Remember me
-              </label>
+              <span />
               <Link href="/account/forgot-password">Forgot password?</Link>
             </div>
             {error && (

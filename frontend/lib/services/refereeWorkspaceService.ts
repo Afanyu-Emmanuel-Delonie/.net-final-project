@@ -1,49 +1,165 @@
-import { RefereeManagerWorkspace, RefereeRecord, AvailabilityRow, ActionItem } from "@/types";
+import { RefereeManagerWorkspace, RefereeRecord, AvailabilityRow, ActionItem, UpcomingFixtureAssignment } from "@/types";
+import { SeasonsApi } from "@/lib/api/seasons";
+import { MatchesApi, BackendMatchResponse } from "@/lib/api/matches";
+import { RefereesApi } from "@/lib/api/referees";
+import { RefereeAssignmentsApi, AssignmentResponse } from "@/lib/api/refereeAssignments";
+import { ClubsApi } from "@/lib/api/clubs";
+import { dateKey, formatDisplayTime, buildMatchdayIndex } from "@/lib/services/matchSchedule";
 
-const initialReferees: RefereeRecord[] = [
-  { id: "r1", name: "Eric Nkusi", certification: "FIFA-listed", status: "Active", matchesThisSeason: 11, yellowCards: 34, redCards: 3, nextMatchday: "Matchday 9 · 29 Nov", licensedSince: "Mar 2019", phone: "+250 788 123 456", notes: "No complaints on file", recentMatches: ["Rayon Sports 2–1 Police FC · Matchday 8", "Gorilla FC 1–3 Rayon Sports · Matchday 7", "Rayon Sports 1–1 APR FC · Matchday 6"] },
-  { id: "r2", name: "Marie Uwase", certification: "FIFA-listed", status: "Active", matchesThisSeason: 10, yellowCards: 29, redCards: 1, nextMatchday: "Matchday 9 · 28 Nov", licensedSince: "Jul 2018", phone: "+250 788 234 567", notes: "No complaints on file", recentMatches: ["Mukura VS 1–0 APR FC · Matchday 8", "Etincelles FC 2–2 Marines FC · Matchday 6"] },
-  { id: "r3", name: "Jean Bosco", certification: "National", status: "Unavailable", matchesThisSeason: 9, yellowCards: 25, redCards: 2, nextMatchday: "Unavailable until 2 Dec", licensedSince: "Jan 2021", phone: "+250 788 345 678", notes: "No complaints on file", recentMatches: ["Etincelles FC v Marines FC · Matchday 8 (result pending)"] },
-  { id: "r4", name: "Divine Ishimwe", certification: "National", status: "Active", matchesThisSeason: 8, yellowCards: 22, redCards: 1, nextMatchday: "Matchday 9 · 28 Nov", licensedSince: "May 2020", phone: "+250 788 456 789", notes: "No complaints on file", recentMatches: ["AS Kigali 1–1 Kiyovu SC · Matchday 8"] },
-  { id: "r5", name: "Alice Mukamana", certification: "National", status: "Active", matchesThisSeason: 9, yellowCards: 27, redCards: 0, nextMatchday: "Available", licensedSince: "Sep 2021", phone: "+250 788 567 890", notes: "No complaints on file", recentMatches: ["Bugesera FC 0–0 Gicumbi FC · Matchday 7"] },
-  { id: "r6", name: "Fabrice Niyonshuti", certification: "Regional", status: "Active", matchesThisSeason: 4, yellowCards: 11, redCards: 0, nextMatchday: "Available", licensedSince: "Feb 2024", phone: "+250 788 678 901", notes: "New this season", recentMatches: ["Mukura VS 2–0 Heroes FC · Matchday 5"] },
-  { id: "r7", name: "Grace Umutoni", certification: "Regional", status: "Pending", matchesThisSeason: 0, yellowCards: 0, redCards: 0, nextMatchday: "Application pending", licensedSince: "Applying", phone: "+250 788 789 012", notes: "Application under review — missing medical clearance", recentMatches: [] },
-  { id: "r8", name: "Patrick Byusa", certification: "National", status: "Active", matchesThisSeason: 7, yellowCards: 19, redCards: 1, nextMatchday: "Available", licensedSince: "Nov 2019", phone: "+250 788 890 123", notes: "No complaints on file", recentMatches: ["Vision Generation 1–2 Musanze FC · Matchday 8"] },
-  { id: "r9", name: "Olive Mutesi", certification: "Regional", status: "Active", matchesThisSeason: 3, yellowCards: 8, redCards: 0, nextMatchday: "Available", licensedSince: "Jan 2025", phone: "+250 788 901 234", notes: "New this season", recentMatches: ["Heroes FC 0–1 Bugesera FC · Matchday 4"] },
-  { id: "r10", name: "Samuel Rwigema", certification: "National", status: "Active", matchesThisSeason: 6, yellowCards: 17, redCards: 0, nextMatchday: "Available", licensedSince: "Jun 2022", phone: "+250 788 012 345", notes: "No complaints on file", recentMatches: ["Vision Generation 0–0 Heroes FC · Matchday 7"] },
-];
-
-const initialActionItems: ActionItem[] = [
-  { title: "Matchday 9 — APR FC vs Rayon Sports", detail: "Sun 29 Nov, 16:00 · no referee assigned yet", badgeText: "Needs referee", badgeClass: "staff-status--warn" },
-  { title: "Theogene Habimana — application", detail: "Submitted 2 days ago · documents complete", badgeText: "Pending", badgeClass: "staff-status--pending" },
-  { title: "Grace Umutoni — application", detail: "Submitted yesterday · missing medical clearance", badgeText: "Incomplete", badgeClass: "staff-status--warn" },
-  { title: "Jean Bosco — marked unavailable", detail: "Unavailable 28 Nov–2 Dec · travel", badgeText: "Noted", badgeClass: "staff-status--scheduled" },
-];
-
-const matchdayLabels = ["Matchday 8 (21–22 Nov)", "Matchday 9 (28–29 Nov)", "Matchday 10 (5–6 Dec)"];
-
-const availability: AvailabilityRow[] = [
-  { refereeId: "r1", cells: ["assigned", "assigned", "available"] },
-  { refereeId: "r2", cells: ["available", "assigned", "available"] },
-  { refereeId: "r3", cells: ["assigned", "unavailable", "unavailable"] },
-  { refereeId: "r4", cells: ["available", "assigned", "available"] },
-  { refereeId: "r5", cells: ["available", "available", "available"] },
-  { refereeId: "r6", cells: ["available", "available", "assigned"] },
-  { refereeId: "r8", cells: ["available", "available", "available"] },
-  { refereeId: "r9", cells: ["available", "available", "available"] },
-  { refereeId: "r10", cells: ["available", "available", "available"] },
-];
-
-export const demoRefereeWorkspace: RefereeManagerWorkspace = {
-  referees: initialReferees,
-  actionItems: initialActionItems,
-  availability: availability,
-  matchdayLabels: matchdayLabels,
-  unassignedMatchLabel: "Matchday 9 — APR FC vs Rayon Sports · Sun 29 Nov, 16:00",
+const EMPTY_WORKSPACE: RefereeManagerWorkspace = {
+  seasonId: null,
+  referees: [],
+  actionItems: [],
+  availability: [],
+  matchdayLabels: [],
+  unassignedMatchLabel: null,
+  nextMatchdayFixtures: [],
 };
 
 export const RefereeWorkspaceService = {
   async getWorkspace(): Promise<RefereeManagerWorkspace> {
-    return Promise.resolve(demoRefereeWorkspace);
+    const [seasons, referees] = await Promise.all([SeasonsApi.list(), RefereesApi.list()]);
+    const season = seasons.find((s) => s.isActive) ?? seasons[0];
+    if (!season) {
+      return {
+        ...EMPTY_WORKSPACE,
+        referees: referees.map((r) => ({
+          id: r.id,
+          name: `${r.firstName} ${r.lastName}`,
+          certification: r.licenseLevel,
+          status: r.status,
+          matchesThisSeason: 0,
+          nextMatchday: "No upcoming assignment",
+          licensedSince: new Date(r.createdAt).toLocaleDateString("en-GB", { month: "short", year: "numeric" }),
+          phone: r.phone ?? "—",
+          recentMatches: [],
+        })),
+      };
+    }
+
+    const [rawMatches, clubs] = await Promise.all([MatchesApi.list(season.id), ClubsApi.list()]);
+    const codeByClubId = new Map(clubs.map((c) => [c.id, c.code]));
+    const nameFor = (clubId: string, fallback: string) => codeByClubId.get(clubId) ?? fallback;
+
+    const assignmentsByMatchId = new Map<string, AssignmentResponse[]>();
+    await Promise.all(
+      rawMatches.map(async (m) => {
+        assignmentsByMatchId.set(m.id, await RefereeAssignmentsApi.list(m.id));
+      }),
+    );
+
+    const matchdayIndex = buildMatchdayIndex(rawMatches);
+    const now = Date.now();
+
+    const matchesByReferee = new Map<string, { match: BackendMatchResponse; role: string }[]>();
+    for (const m of rawMatches) {
+      for (const a of assignmentsByMatchId.get(m.id) ?? []) {
+        const list = matchesByReferee.get(a.refereeId) ?? [];
+        list.push({ match: m, role: a.role });
+        matchesByReferee.set(a.refereeId, list);
+      }
+    }
+
+    const refereeRecords: RefereeRecord[] = referees.map((r) => {
+      const assigned = (matchesByReferee.get(r.id) ?? [])
+        .slice()
+        .sort((a, b) => new Date(a.match.kickoffAt).getTime() - new Date(b.match.kickoffAt).getTime());
+      const played = assigned.filter((a) => a.match.status === "Played");
+      const upcoming = assigned.filter((a) => new Date(a.match.kickoffAt).getTime() > now && a.match.status !== "Played");
+
+      const recentMatches = played
+        .slice(-5)
+        .reverse()
+        .map(({ match: m }) => {
+          const score = m.homeScore !== null && m.awayScore !== null ? `${m.homeScore}–${m.awayScore}` : "v";
+          const md = matchdayIndex.get(dateKey(m.kickoffAt)) ?? 0;
+          return `${nameFor(m.homeClubId, m.homeClubName)} ${score} ${nameFor(m.awayClubId, m.awayClubName)} · Matchday ${md}`;
+        });
+
+      const next = upcoming[0];
+      const nextMatchday = next
+        ? `${nameFor(next.match.homeClubId, next.match.homeClubName)} v ${nameFor(next.match.awayClubId, next.match.awayClubName)} · ${formatDisplayTime(next.match.kickoffAt)}`
+        : "No upcoming assignment";
+
+      return {
+        id: r.id,
+        name: `${r.firstName} ${r.lastName}`,
+        certification: r.licenseLevel,
+        status: r.status,
+        matchesThisSeason: played.length,
+        nextMatchday,
+        licensedSince: new Date(r.createdAt).toLocaleDateString("en-GB", { month: "short", year: "numeric" }),
+        phone: r.phone ?? "—",
+        recentMatches,
+      };
+    });
+
+    const matchdayGroups = new Map<number, BackendMatchResponse[]>();
+    for (const m of rawMatches) {
+      const md = matchdayIndex.get(dateKey(m.kickoffAt))!;
+      matchdayGroups.set(md, [...(matchdayGroups.get(md) ?? []), m]);
+    }
+    const allMatchdayNumbers = Array.from(matchdayGroups.keys()).sort((a, b) => a - b);
+    const upcomingMatchdayNumbers = allMatchdayNumbers.filter((n) =>
+      matchdayGroups.get(n)!.some((m) => new Date(m.kickoffAt).getTime() > now),
+    );
+    const chosenMatchdayNumbers = (upcomingMatchdayNumbers.length > 0 ? upcomingMatchdayNumbers : allMatchdayNumbers.slice(-3)).slice(0, 3);
+
+    const matchdayLabels = chosenMatchdayNumbers.map((n) => {
+      const group = matchdayGroups.get(n)!.slice().sort((a, b) => new Date(a.kickoffAt).getTime() - new Date(b.kickoffAt).getTime());
+      const earliest = group[0];
+      return `Matchday ${n} (${new Date(earliest.kickoffAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })})`;
+    });
+
+    const availability: AvailabilityRow[] = referees.map((r) => ({
+      refereeId: r.id,
+      cells: chosenMatchdayNumbers.map((n) => {
+        const group = matchdayGroups.get(n) ?? [];
+        const isAssigned = group.some((m) => (assignmentsByMatchId.get(m.id) ?? []).some((a) => a.refereeId === r.id));
+        return isAssigned ? "assigned" : "available";
+      }),
+    }));
+
+    const upcomingUnassigned = rawMatches
+      .filter((m) => m.status === "Scheduled" && new Date(m.kickoffAt).getTime() > now)
+      .filter((m) => !(assignmentsByMatchId.get(m.id) ?? []).some((a) => a.role === "Main"))
+      .sort((a, b) => new Date(a.kickoffAt).getTime() - new Date(b.kickoffAt).getTime());
+
+    const unassignedMatchLabel = upcomingUnassigned[0]
+      ? `${nameFor(upcomingUnassigned[0].homeClubId, upcomingUnassigned[0].homeClubName)} vs ${nameFor(upcomingUnassigned[0].awayClubId, upcomingUnassigned[0].awayClubName)} · ${formatDisplayTime(upcomingUnassigned[0].kickoffAt)}`
+      : null;
+
+    const actionItems: ActionItem[] = upcomingUnassigned.slice(0, 5).map((m) => ({
+      title: `${nameFor(m.homeClubId, m.homeClubName)} vs ${nameFor(m.awayClubId, m.awayClubName)}`,
+      detail: `${formatDisplayTime(m.kickoffAt)} · ${m.venue ?? "Venue TBC"} · no referee assigned yet`,
+      badgeText: "Needs referee",
+      badgeClass: "staff-status--warn",
+    }));
+
+    const nextMatchdayGroup = chosenMatchdayNumbers[0] ? matchdayGroups.get(chosenMatchdayNumbers[0])! : [];
+    const nextMatchdayFixtures: UpcomingFixtureAssignment[] = nextMatchdayGroup
+      .slice()
+      .sort((a, b) => new Date(a.kickoffAt).getTime() - new Date(b.kickoffAt).getTime())
+      .map((m) => {
+        const main = (assignmentsByMatchId.get(m.id) ?? []).find((a) => a.role === "Main");
+        return {
+          matchId: m.id,
+          home: nameFor(m.homeClubId, m.homeClubName),
+          away: nameFor(m.awayClubId, m.awayClubName),
+          displayTime: formatDisplayTime(m.kickoffAt),
+          stadium: m.venue ?? "Venue TBC",
+          refereeName: main?.refereeName ?? null,
+        };
+      });
+
+    return {
+      seasonId: season.id,
+      referees: refereeRecords,
+      actionItems,
+      availability,
+      matchdayLabels,
+      unassignedMatchLabel,
+      nextMatchdayFixtures,
+    };
   },
 };

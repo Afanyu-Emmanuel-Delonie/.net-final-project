@@ -7,6 +7,7 @@ export function AuthVisual({ quote }: { quote: string }) {
   return (
     <div className="auth-visual" aria-hidden="true">
       <div className="auth-visual__photo" style={{ backgroundImage: "url('/image/hero-amahoro.jpg')" }} />
+      <div className="auth-visual__overlay" />
       <div className="auth-visual__brand">
         <BrandMark />
         <span>FFMS</span>

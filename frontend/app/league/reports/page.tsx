@@ -1,12 +1,22 @@
+"use client";
+
 import React from "react";
 import { StaffShell } from "@/components/staff/StaffShell";
 import { LeagueNavigation } from "@/components/staff/LeagueNavigation";
-import { demoLeagueWorkspace } from "@/lib/services/leagueWorkspaceService";
+import { useLeagueWorkspace } from "@/lib/hooks/useLeagueWorkspace";
 import { Crest } from "@/components/Crest";
 import { ClubBrand } from "@/lib/brand";
 
 export default function ReportsPage() {
-  const w = demoLeagueWorkspace;
+  const { workspace: w, loading, error } = useLeagueWorkspace();
+
+  if (loading || error) {
+    return (
+      <StaffShell requiredRoles={["League"]} pageTitle="Reports" eyebrow="FFMS league manager" roleLabel="League manager" navigation={<LeagueNavigation />}>
+        <div className="staff-empty"><strong>{error ?? "Loading reports…"}</strong></div>
+      </StaffShell>
+    );
+  }
 
   const leader = w.scorers[0];
   const maxGoals = leader?.goals ?? 0;

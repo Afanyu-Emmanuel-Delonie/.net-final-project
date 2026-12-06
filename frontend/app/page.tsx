@@ -3,10 +3,10 @@ import Link from "next/link";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { Crest } from "@/components/Crest";
-import { demoLeagueSnapshot } from "@/lib/services/leagueSnapshotService";
+import { LeagueSnapshotService } from "@/lib/services/leagueSnapshotService";
 
-export default function HomePage() {
-  const s = demoLeagueSnapshot;
+export default async function HomePage() {
+  const s = await LeagueSnapshotService.getCurrent();
   const standings = s.standings;
   const topZoneSize = Math.min(3, standings.length);
   const relegationZoneSize = standings.length > topZoneSize ? Math.min(3, standings.length - topZoneSize) : 0;
@@ -48,6 +48,7 @@ export default function HomePage() {
               </div>
             </div>
 
+            {s.latestResults.length === 0 && <p className="text-muted">No results yet this season.</p>}
             <ul className="scoreboard" role="list">
               {s.latestResults.map((r, i) => {
                 const dateObj = new Date(r.playedOn);
@@ -97,6 +98,7 @@ export default function HomePage() {
                 All fixtures
               </a>
             </div>
+            {s.upcomingFixtures.length === 0 && <p className="text-white">No fixtures scheduled yet.</p>}
             <ol className="upcoming-grid" role="list">
               {s.upcomingFixtures.map((f, idx) => {
                 const kickOffDate = new Date(f.kickOff);

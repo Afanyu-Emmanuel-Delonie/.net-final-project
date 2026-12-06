@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { demoAdminWorkspace } from "@/lib/services/adminWorkspaceService";
+import { useAdminWorkspace } from "@/lib/hooks/useAdminWorkspace";
 import {
   IconDashboard,
   IconUser,
@@ -21,7 +21,8 @@ export function AdminNavigation({ onItemClick }: { onItemClick?: () => void }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { logout } = useAuth();
-  const summary = demoAdminWorkspace.summary;
+  const { workspace } = useAdminWorkspace();
+  const summary = workspace.summary;
 
   const isActive = (path: string, tab?: string) => {
     const pathMatch = pathname.toLowerCase().startsWith(path.toLowerCase());

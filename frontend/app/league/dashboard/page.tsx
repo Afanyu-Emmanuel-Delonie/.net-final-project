@@ -6,7 +6,7 @@ import { StaffShell } from "@/components/staff/StaffShell";
 import { LeagueNavigation } from "@/components/staff/LeagueNavigation";
 import { MatchRow } from "@/components/MatchRow";
 import { Crest } from "@/components/Crest";
-import { demoLeagueWorkspace } from "@/lib/services/leagueWorkspaceService";
+import { useLeagueWorkspace } from "@/lib/hooks/useLeagueWorkspace";
 import { ClubBrand } from "@/lib/brand";
 import {
   GoalsPerMatchdayChart,
@@ -15,7 +15,15 @@ import {
 } from "@/components/staff/DashboardCharts";
 
 export default function LeagueDashboardPage() {
-  const w = demoLeagueWorkspace;
+  const { workspace: w, loading, error } = useLeagueWorkspace();
+
+  if (loading || error) {
+    return (
+      <StaffShell requiredRoles={["League"]} pageTitle="Dashboard" eyebrow="FFMS league manager" roleLabel="League manager" navigation={<LeagueNavigation />}>
+        <div className="staff-empty"><strong>{error ?? "Loading dashboard…"}</strong></div>
+      </StaffShell>
+    );
+  }
 
   const resultPending  = w.matches.filter((m) => m.status === "Result pending");
   const squadsMissing  = w.matches.filter((m) => !m.squadHome || !m.squadAway);

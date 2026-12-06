@@ -1,10 +1,12 @@
+"use client";
+
 import React from "react";
 import Link from "next/link";
 import { StaffShell } from "@/components/staff/StaffShell";
 import { StaffNavigation } from "@/components/staff/StaffNavigation";
 import { Crest } from "@/components/Crest";
 import { ClubBrand } from "@/lib/brand";
-import { demoLeagueWorkspace } from "@/lib/services/leagueWorkspaceService";
+import { useLeagueWorkspace } from "@/lib/hooks/useLeagueWorkspace";
 import { MatchRecord } from "@/types";
 
 function statusClass(status: MatchRecord["status"]) {
@@ -20,7 +22,15 @@ function statusClass(status: MatchRecord["status"]) {
 }
 
 export default function StaffMatchesPage() {
-  const w = demoLeagueWorkspace;
+  const { workspace: w, loading, error } = useLeagueWorkspace();
+
+  if (loading || error) {
+    return (
+      <StaffShell requiredRoles={["Staff"]} pageTitle="Matches" eyebrow="FFMS operations staff" roleLabel="Operations staff" navigation={<StaffNavigation />}>
+        <div className="staff-empty"><strong>{error ?? "Loading matches…"}</strong></div>
+      </StaffShell>
+    );
+  }
 
   return (
     <StaffShell

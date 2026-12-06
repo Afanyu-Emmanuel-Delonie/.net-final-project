@@ -1,30 +1,75 @@
 "use client";
 
-import React, { use, useState } from "react";
+import React, { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { StaffShell } from "@/components/staff/StaffShell";
 import { LeagueNavigation } from "@/components/staff/LeagueNavigation";
-import { demoLeagueWorkspace } from "@/lib/services/leagueWorkspaceService";
+import { useLeagueWorkspace } from "@/lib/hooks/useLeagueWorkspace";
 import { Crest } from "@/components/Crest";
 import { ClubBrand } from "@/lib/brand";
-import { MatchRecord } from "@/types";
 import { IconArrowLeft } from "@/components/staff/icons";
+import { RefereesApi, RefereeResponse } from "@/lib/api/referees";
+import { RefereeAssignmentsApi, AssignmentResponse } from "@/lib/api/refereeAssignments";
+import { ApiError } from "@/lib/api/client";
 
 export default function MatchDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const resolvedParams = use(params);
-  const matchId = resolvedParams.id;
+  const { id: matchId } = use(params);
+  const { workspace, loading, error, reload } = useLeagueWorkspace();
 
-  const foundMatch = demoLeagueWorkspace.matches.find((m) => m.id === matchId) || demoLeagueWorkspace.matches[0];
-  const [match, setMatch] = useState<MatchRecord>(foundMatch);
   const [refModalOpen, setRefModalOpen] = useState(false);
-  const [selectedRef, setSelectedRef] = useState("Eric Nkusi");
+  const [referees, setReferees] = useState<RefereeResponse[]>([]);
+  const [assignments, setAssignments] = useState<AssignmentResponse[]>([]);
+  const [selectedRefId, setSelectedRefId] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!refModalOpen) return;
+    Promise.all([RefereesApi.list(), RefereeAssignmentsApi.list(matchId)]).then(([refs, current]) => {
+      const active = refs.filter((r) => r.status === "Active");
+      setReferees(active);
+      setAssignments(current);
+      setSelectedRefId(active[0]?.id ?? "");
+    });
+  }, [refModalOpen, matchId]);
+
+  if (loading || error) {
+    return (
+      <StaffShell requiredRoles={["League"]} pageTitle="Match detail" eyebrow="FFMS league manager" roleLabel="League manager" navigation={<LeagueNavigation />}>
+        <div className="staff-empty"><strong>{error ?? "Loading match…"}</strong></div>
+      </StaffShell>
+    );
+  }
+
+  const match = workspace.matches.find((m) => m.id === matchId);
+  if (!match) {
+    return (
+      <StaffShell requiredRoles={["League"]} pageTitle="Match detail" eyebrow="FFMS league manager" roleLabel="League manager" navigation={<LeagueNavigation />}>
+        <div className="staff-empty"><strong>Match not found.</strong></div>
+      </StaffShell>
+    );
+  }
 
   const homeName = ClubBrand.nameFor(match.homeCode);
   const awayName = ClubBrand.nameFor(match.awayCode);
 
-  const handleAssignReferee = () => {
-    setMatch((prev) => ({ ...prev, referee: selectedRef }));
-    setRefModalOpen(false);
+  const handleAssignReferee = async () => {
+    if (!selectedRefId) return;
+    setSaving(true);
+    setModalError(null);
+    try {
+      const existingMain = assignments.find((a) => a.role === "Main");
+      if (existingMain) {
+        await RefereeAssignmentsApi.remove(matchId, existingMain.id);
+      }
+      await RefereeAssignmentsApi.create(matchId, { refereeId: selectedRefId, role: "Main" });
+      setRefModalOpen(false);
+      await reload();
+    } catch (err) {
+      setModalError(err instanceof ApiError ? err.message : "Could not assign referee.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -100,36 +145,6 @@ export default function MatchDetailPage({ params }: { params: Promise<{ id: stri
             </div>
           </div>
 
-          <div className="border-top pt-3 mt-3">
-            <h4 className="fs-6 fw-bold mb-2">Team matchday squads</h4>
-            <div className="row g-3">
-              <div className="col-md-6">
-                <div className="d-flex align-items-center justify-content-between p-2 border rounded">
-                  <span>{homeName} squad</span>
-                  <span
-                    className={`staff-status ${
-                      match.squadHome ? "staff-status--approved" : "staff-status--rejected"
-                    }`}
-                  >
-                    {match.squadHome ? "Submitted" : "Missing"}
-                  </span>
-                </div>
-              </div>
-              <div className="col-md-6">
-                <div className="d-flex align-items-center justify-content-between p-2 border rounded">
-                  <span>{awayName} squad</span>
-                  <span
-                    className={`staff-status ${
-                      match.squadAway ? "staff-status--approved" : "staff-status--rejected"
-                    }`}
-                  >
-                    {match.squadAway ? "Submitted" : "Missing"}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-
           {match.status === "Postponed" && match.postponeReason && (
             <div className="alert alert-warning mt-3 mb-0" role="alert">
               <strong>Postponed:</strong> {match.postponeReason}
@@ -156,27 +171,33 @@ export default function MatchDetailPage({ params }: { params: Promise<{ id: stri
                 />
               </div>
               <div className="modal-body">
+                {modalError && <div className="alert alert-danger">{modalError}</div>}
                 <label className="form-label" htmlFor="referee-select">
                   Select certified referee
                 </label>
-                <select
-                  id="referee-select"
-                  className="form-select"
-                  value={selectedRef}
-                  onChange={(e) => setSelectedRef(e.target.value)}
-                >
-                  <option value="Eric Nkusi">Eric Nkusi (FIFA-listed)</option>
-                  <option value="Marie Uwase">Marie Uwase (FIFA-listed)</option>
-                  <option value="Divine Ishimwe">Divine Ishimwe (National)</option>
-                  <option value="Alice Mukamana">Alice Mukamana (National)</option>
-                  <option value="Patrick Byusa">Patrick Byusa (National)</option>
-                </select>
+                {referees.length === 0 ? (
+                  <p className="text-muted small mb-0">No active referees available.</p>
+                ) : (
+                  <select
+                    id="referee-select"
+                    className="form-select"
+                    value={selectedRefId}
+                    onChange={(e) => setSelectedRefId(e.target.value)}
+                  >
+                    {referees.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.firstName} {r.lastName} ({r.licenseLevel})
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
               <div className="modal-footer">
                 <button
                   type="button"
                   className="btn btn-outline-secondary"
                   onClick={() => setRefModalOpen(false)}
+                  disabled={saving}
                 >
                   Cancel
                 </button>
@@ -184,8 +205,9 @@ export default function MatchDetailPage({ params }: { params: Promise<{ id: stri
                   type="button"
                   className="btn btn-primary"
                   onClick={handleAssignReferee}
+                  disabled={saving || referees.length === 0}
                 >
-                  Confirm assignment
+                  {saving ? "Saving…" : "Confirm assignment"}
                 </button>
               </div>
             </div>

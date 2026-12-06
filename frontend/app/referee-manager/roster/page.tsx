@@ -4,11 +4,11 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { StaffShell } from "@/components/staff/StaffShell";
 import { RefereeNavigation } from "@/components/staff/RefereeNavigation";
-import { demoRefereeWorkspace } from "@/lib/services/refereeWorkspaceService";
-import { RefereeRecord } from "@/types";
+import { useRefereeWorkspace } from "@/lib/hooks/useRefereeWorkspace";
 
 export default function RefereeRosterPage() {
-  const [referees] = useState<RefereeRecord[]>(demoRefereeWorkspace.referees);
+  const { workspace: w, loading, error } = useRefereeWorkspace();
+  const referees = w.referees;
   const [certFilter, setCertFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [search, setSearch] = useState("");
@@ -24,6 +24,14 @@ export default function RefereeRosterPage() {
     const parts = name.split(" ");
     return parts.length >= 2 ? `${parts[0][0]}${parts[1][0]}` : name.slice(0, 2);
   };
+
+  if (loading || error) {
+    return (
+      <StaffShell requiredRoles={["RefereeManager"]} pageTitle="Referee roster" eyebrow="FFMS referee manager" roleLabel="Referee manager" navigation={<RefereeNavigation />}>
+        <div className="staff-empty"><strong>{error ?? "Loading roster…"}</strong></div>
+      </StaffShell>
+    );
+  }
 
   return (
     <StaffShell
@@ -55,9 +63,9 @@ export default function RefereeRosterPage() {
             onChange={(e) => setCertFilter(e.target.value)}
           >
             <option value="">All certifications</option>
-            <option value="FIFA-listed">FIFA-listed</option>
             <option value="National">National</option>
             <option value="Regional">Regional</option>
+            <option value="Local">Local</option>
           </select>
         </div>
         <div className="col-auto">
@@ -72,8 +80,8 @@ export default function RefereeRosterPage() {
           >
             <option value="">All statuses</option>
             <option value="Active">Active</option>
-            <option value="Unavailable">Unavailable</option>
-            <option value="Pending">Pending</option>
+            <option value="Inactive">Inactive</option>
+            <option value="Suspended">Suspended</option>
           </select>
         </div>
         <div className="col-auto">
@@ -115,7 +123,6 @@ export default function RefereeRosterPage() {
                 <th scope="col">Certification</th>
                 <th scope="col">Status</th>
                 <th scope="col">Matches</th>
-                <th scope="col">Cards (Y/R)</th>
                 <th scope="col">Next assignment</th>
                 <th scope="col">Actions</th>
               </tr>
@@ -135,11 +142,11 @@ export default function RefereeRosterPage() {
                   <td>
                     <span
                       className={`badge ${
-                        r.certification === "FIFA-listed"
-                          ? "bg-primary"
-                          : r.certification === "National"
+                        r.certification === "National"
                           ? "bg-success"
-                          : "bg-secondary"
+                          : r.certification === "Regional"
+                          ? "bg-secondary"
+                          : "bg-light text-dark"
                       }`}
                     >
                       {r.certification}
@@ -150,7 +157,7 @@ export default function RefereeRosterPage() {
                       className={`staff-status ${
                         r.status === "Active"
                           ? "staff-status--approved"
-                          : r.status === "Unavailable"
+                          : r.status === "Suspended"
                           ? "staff-status--rejected"
                           : "staff-status--pending"
                       }`}
@@ -159,10 +166,6 @@ export default function RefereeRosterPage() {
                     </span>
                   </td>
                   <td>{r.matchesThisSeason}</td>
-                  <td>
-                    <span className="badge bg-warning text-dark me-1">{r.yellowCards}</span>
-                    <span className="badge bg-danger">{r.redCards}</span>
-                  </td>
                   <td>
                     <span className="small">{r.nextMatchday}</span>
                   </td>

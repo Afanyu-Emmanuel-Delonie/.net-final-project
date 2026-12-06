@@ -1,62 +1,149 @@
-import { LeagueSnapshot, ClubRef } from "@/types";
+import { LeagueSnapshot, ClubRef, ResultItem, FixtureItem, StandingRow } from "@/types";
 
-const Marines: ClubRef = { name: "Marines FC", shortCode: "MAR" };
-const Apr: ClubRef = { name: "APR FC", shortCode: "APR" };
-const Rayon: ClubRef = { name: "Rayon Sports", shortCode: "RAY" };
-const Police: ClubRef = { name: "Police FC", shortCode: "POL" };
-const Mukura: ClubRef = { name: "Mukura VS", shortCode: "MUK" };
-const Gicumbi: ClubRef = { name: "Gicumbi FC", shortCode: "GIC" };
-const AsKigali: ClubRef = { name: "AS Kigali", shortCode: "ASK" };
-const Kiyovu: ClubRef = { name: "Kiyovu SC", shortCode: "KIY" };
-const Bugesera: ClubRef = { name: "Bugesera FC", shortCode: "BUG" };
-const Etincelles: ClubRef = { name: "Etincelles FC", shortCode: "ETI" };
-const Gorilla: ClubRef = { name: "Gorilla FC", shortCode: "GOR" };
-const VisionGeneration: ClubRef = { name: "Vision Generation", shortCode: "VIS" };
-const Musanze: ClubRef = { name: "Musanze FC", shortCode: "MUS" };
-const Heroes: ClubRef = { name: "Heroes FC", shortCode: "HER" };
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080";
+const DEMO_EMAIL = process.env.PUBLIC_SNAPSHOT_EMAIL ?? "alice.uwase@ffms.local";
+const DEMO_PASSWORD = process.env.PUBLIC_SNAPSHOT_PASSWORD ?? "ChangeMe123!";
 
-export const demoLeagueSnapshot: LeagueSnapshot = {
-  seasonName: "2026/27",
-  matchdayPlayed: 8,
-  isDemoData: true,
-  nextMatch: {
-    home: Rayon,
-    away: Police,
-    kickOff: "2026-11-28T15:00:00",
-    stadium: "Kigali Pelé Stadium",
-  },
-  latestResults: [
-    { home: Marines, away: Bugesera, homeGoals: 2, awayGoals: 1, playedOn: "2026-11-21", stadium: "Umuganda Stadium" },
-    { home: Apr, away: Rayon, homeGoals: 1, awayGoals: 1, playedOn: "2026-11-21", stadium: "Kigali Pelé Stadium" },
-    { home: Police, away: Etincelles, homeGoals: 2, awayGoals: 0, playedOn: "2026-11-22", stadium: "Kigali Pelé Stadium" },
-    { home: Mukura, away: Gicumbi, homeGoals: 0, awayGoals: 0, playedOn: "2026-11-22", stadium: "Huye Stadium" },
-  ],
-  standings: [
-    { position: 1, club: Marines, played: 8, won: 5, drawn: 2, lost: 1, goalsFor: 15, goalsAgainst: 7, goalDifference: 8, points: 17 },
-    { position: 2, club: Apr, played: 8, won: 5, drawn: 1, lost: 2, goalsFor: 13, goalsAgainst: 6, goalDifference: 7, points: 16 },
-    { position: 3, club: Rayon, played: 8, won: 4, drawn: 3, lost: 1, goalsFor: 11, goalsAgainst: 6, goalDifference: 5, points: 15 },
-    { position: 4, club: Police, played: 8, won: 4, drawn: 2, lost: 2, goalsFor: 10, goalsAgainst: 7, goalDifference: 3, points: 14 },
-    { position: 5, club: Mukura, played: 8, won: 3, drawn: 3, lost: 2, goalsFor: 9, goalsAgainst: 7, goalDifference: 2, points: 12 },
-    { position: 6, club: Gicumbi, played: 8, won: 3, drawn: 2, lost: 3, goalsFor: 8, goalsAgainst: 8, goalDifference: 0, points: 11 },
-    { position: 7, club: Etincelles, played: 8, won: 2, drawn: 3, lost: 3, goalsFor: 8, goalsAgainst: 9, goalDifference: -1, points: 9 },
-    { position: 8, club: Kiyovu, played: 8, won: 2, drawn: 2, lost: 4, goalsFor: 7, goalsAgainst: 9, goalDifference: -2, points: 8 },
-    { position: 9, club: Bugesera, played: 8, won: 2, drawn: 1, lost: 5, goalsFor: 7, goalsAgainst: 12, goalDifference: -5, points: 7 },
-    { position: 10, club: AsKigali, played: 8, won: 1, drawn: 3, lost: 4, goalsFor: 6, goalsAgainst: 11, goalDifference: -5, points: 6 },
-    { position: 11, club: Gorilla, played: 8, won: 1, drawn: 2, lost: 5, goalsFor: 5, goalsAgainst: 12, goalDifference: -7, points: 5 },
-    { position: 12, club: VisionGeneration, played: 8, won: 1, drawn: 1, lost: 6, goalsFor: 4, goalsAgainst: 13, goalDifference: -9, points: 4 },
-    { position: 13, club: Musanze, played: 8, won: 1, drawn: 0, lost: 7, goalsFor: 3, goalsAgainst: 15, goalDifference: -12, points: 3 },
-    { position: 14, club: Heroes, played: 8, won: 0, drawn: 1, lost: 7, goalsFor: 2, goalsAgainst: 17, goalDifference: -15, points: 1 },
-  ],
-  upcomingFixtures: [
-    { home: Rayon, away: Police, kickOff: "2026-11-28T15:00:00", stadium: "Kigali Pelé Stadium" },
-    { home: Mukura, away: Apr, kickOff: "2026-11-28T15:00:00", stadium: "Huye Stadium" },
-    { home: Etincelles, away: Marines, kickOff: "2026-11-29T15:00:00", stadium: "Umuganda Stadium" },
-    { home: AsKigali, away: Kiyovu, kickOff: "2026-11-29T18:00:00", stadium: "Kigali Pelé Stadium" },
-  ],
+const EMPTY_SNAPSHOT: LeagueSnapshot = {
+  seasonName: "No active season",
+  matchdayPlayed: 0,
+  isDemoData: false,
+  nextMatch: null,
+  latestResults: [],
+  standings: [],
+  upcomingFixtures: [],
 };
+
+interface BackendClub {
+  id: string;
+  code: string;
+  name: string;
+}
+
+interface BackendSeason {
+  id: string;
+  name: string;
+  isActive: boolean;
+}
+
+interface BackendMatch {
+  homeClubId: string;
+  homeClubName: string;
+  awayClubId: string;
+  awayClubName: string;
+  kickoffAt: string;
+  venue: string | null;
+  status: "Scheduled" | "Played" | "Postponed" | "Cancelled";
+  homeScore: number | null;
+  awayScore: number | null;
+}
+
+interface BackendStandingRow {
+  clubId: string;
+  clubName: string;
+  played: number;
+  won: number;
+  drawn: number;
+  lost: number;
+  goalsFor: number;
+  goalsAgainst: number;
+  goalDifference: number;
+  points: number;
+}
+
+let cachedToken: { token: string; expiresAt: number } | null = null;
+
+async function getSnapshotToken(): Promise<string | null> {
+  if (cachedToken && cachedToken.expiresAt > Date.now() + 5000) return cachedToken.token;
+  const res = await fetch(`${API_BASE_URL}/api/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: DEMO_EMAIL, password: DEMO_PASSWORD }),
+    cache: "no-store",
+  });
+  if (!res.ok) return null;
+  const data: { accessToken: string; accessTokenExpiresAt: string } = await res.json();
+  cachedToken = { token: data.accessToken, expiresAt: new Date(data.accessTokenExpiresAt).getTime() };
+  return cachedToken.token;
+}
+
+async function snapshotFetch<T>(path: string, token: string): Promise<T> {
+  const res = await fetch(`${API_BASE_URL}${path}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Snapshot request to ${path} failed with ${res.status}`);
+  return res.json();
+}
 
 export const LeagueSnapshotService = {
   async getCurrent(): Promise<LeagueSnapshot> {
-    return Promise.resolve(demoLeagueSnapshot);
+    const token = await getSnapshotToken();
+    if (!token) return EMPTY_SNAPSHOT;
+
+    try {
+      const seasons = await snapshotFetch<BackendSeason[]>("/api/seasons", token);
+      const season = seasons.find((s) => s.isActive) ?? seasons[0];
+      if (!season) return EMPTY_SNAPSHOT;
+
+      const [matches, standingRows, clubs] = await Promise.all([
+        snapshotFetch<BackendMatch[]>(`/api/matches?seasonId=${season.id}`, token),
+        snapshotFetch<BackendStandingRow[]>(`/api/competition/standings?seasonId=${season.id}`, token),
+        snapshotFetch<BackendClub[]>("/api/clubs", token),
+      ]);
+
+      const refByClubId = new Map<string, ClubRef>(clubs.map((c) => [c.id, { name: c.name, shortCode: c.code }]));
+      const refFor = (clubId: string, fallbackName: string): ClubRef => refByClubId.get(clubId) ?? { name: fallbackName, shortCode: fallbackName.slice(0, 3).toUpperCase() };
+
+      const played = matches
+        .filter((m) => m.status === "Played")
+        .sort((a, b) => new Date(b.kickoffAt).getTime() - new Date(a.kickoffAt).getTime());
+      const upcoming = matches
+        .filter((m) => m.status === "Scheduled" && new Date(m.kickoffAt).getTime() >= Date.now())
+        .sort((a, b) => new Date(a.kickoffAt).getTime() - new Date(b.kickoffAt).getTime());
+
+      const latestResults: ResultItem[] = played.slice(0, 4).map((m) => ({
+        home: refFor(m.homeClubId, m.homeClubName),
+        away: refFor(m.awayClubId, m.awayClubName),
+        homeGoals: m.homeScore ?? 0,
+        awayGoals: m.awayScore ?? 0,
+        playedOn: m.kickoffAt.slice(0, 10),
+        stadium: m.venue ?? "Venue TBC",
+      }));
+
+      const upcomingFixtures: FixtureItem[] = upcoming.slice(0, 4).map((m) => ({
+        home: refFor(m.homeClubId, m.homeClubName),
+        away: refFor(m.awayClubId, m.awayClubName),
+        kickOff: m.kickoffAt,
+        stadium: m.venue ?? "Venue TBC",
+      }));
+
+      const standings: StandingRow[] = standingRows.map((row, i) => ({
+        position: i + 1,
+        club: refFor(row.clubId, row.clubName),
+        played: row.played,
+        won: row.won,
+        drawn: row.drawn,
+        lost: row.lost,
+        goalsFor: row.goalsFor,
+        goalsAgainst: row.goalsAgainst,
+        goalDifference: row.goalDifference,
+        points: row.points,
+      }));
+
+      const matchdaysPlayed = new Set(played.map((m) => m.kickoffAt.slice(0, 10))).size;
+
+      return {
+        seasonName: season.name,
+        matchdayPlayed: matchdaysPlayed,
+        isDemoData: false,
+        nextMatch: upcomingFixtures[0] ?? null,
+        latestResults,
+        standings,
+        upcomingFixtures,
+      };
+    } catch {
+      return EMPTY_SNAPSHOT;
+    }
   },
 };
