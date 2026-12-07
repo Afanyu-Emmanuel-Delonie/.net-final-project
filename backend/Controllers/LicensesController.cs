@@ -12,14 +12,11 @@ namespace backend.Controllers;
 
 /// <summary>
 /// Club licensing - the first decision workflow (see FFMS blueprint §05): a club submits,
-/// an admin decides, and the decision + notification email commit in one transaction. League
-/// and Staff also read this (read-only, via not being Admin/Club for the per-action overrides
-/// below) - League to know which clubs are eligible for fixtures when setting up a season,
-/// Staff because LeagueWorkspaceService pulls license status into its shared workspace view.
+/// an admin decides, and the decision + notification email commit in one transaction.
 /// </summary>
 [ApiController]
 [Route("api/licenses")]
-[Authorize(Roles = $"{Roles.Admin},{Roles.Club},{Roles.League},{Roles.Staff}")]
+[Authorize(Roles = $"{Roles.Admin},{Roles.Club}")]
 public class LicensesController : ControllerBase
 {
     private readonly ApplicationDbContext _db;

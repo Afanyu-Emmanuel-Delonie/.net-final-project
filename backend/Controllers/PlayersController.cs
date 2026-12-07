@@ -47,34 +47,6 @@ public class PlayersController : ControllerBase
         return Ok(players.Select(ToResponse));
     }
 
-    /// <summary>
-    /// Searches players registered at other clubs by name, for picking a transfer target -
-    /// only name and current club are exposed. Players with no club are always excluded; for a
-    /// Club user, players already at their own club are excluded too (a Staff caller has no
-    /// club to exclude, so sees every registered player).
-    /// </summary>
-    [HttpGet("search")]
-    [Authorize(Roles = $"{Roles.Club},{Roles.Staff}")]
-    public async Task<ActionResult<List<PlayerTransferSearchResponse>>> Search([FromQuery] string? q, CancellationToken ct)
-    {
-        var clubId = _currentUser.ClubId;
-        IQueryable<Player> query = _db.Players.Where(p => p.ClubId != null && p.ClubId != clubId);
-
-        if (!string.IsNullOrWhiteSpace(q))
-        {
-            var term = q.Trim();
-            query = query.Where(p => (p.FirstName + " " + p.LastName).Contains(term));
-        }
-
-        var players = await query
-            .OrderBy(p => p.LastName)
-            .Take(20)
-            .Select(p => new PlayerTransferSearchResponse(p.Id, p.FirstName, p.LastName, p.Position, p.ClubId!.Value, p.Club!.Name))
-            .ToListAsync(ct);
-
-        return Ok(players);
-    }
-
     /// <summary>Gets a single player, subject to the same scoping as List.</summary>
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<PlayerResponse>> Get(Guid id, CancellationToken ct)
