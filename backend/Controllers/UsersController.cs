@@ -33,13 +33,15 @@ public class UsersController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<List<UserResponse>>> List(CancellationToken ct)
     {
-        var users = await _db.Users.OrderBy(u => u.Email).ToListAsync(ct);
-        var result = new List<UserResponse>();
-        foreach (var u in users)
-        {
-            var roles = await _userManager.GetRolesAsync(u);
-            result.Add(ToResponse(u, roles.FirstOrDefault() ?? string.Empty));
-        }
+        var users = await _db.Users.AsNoTracking().OrderBy(u => u.Email).ToListAsync(ct);
+
+        // One joined query for every user's role instead of a GetRolesAsync round-trip per user (N+1).
+        var roleByUserId = await _db.UserRoles
+            .AsNoTracking()
+            .Join(_db.Roles.AsNoTracking(), ur => ur.RoleId, r => r.Id, (ur, r) => new { ur.UserId, r.Name })
+            .ToDictionaryAsync(x => x.UserId, x => x.Name ?? string.Empty, ct);
+
+        var result = users.Select(u => ToResponse(u, roleByUserId.GetValueOrDefault(u.Id, string.Empty))).ToList();
         return Ok(result);
     }
 

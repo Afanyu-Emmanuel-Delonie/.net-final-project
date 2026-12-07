@@ -88,11 +88,18 @@ public class MatchesController : ControllerBase
         }
 
         var validClubIds = new[] { match.HomeClubId, match.AwayClubId };
+        var events = request.Events ?? [];
 
-        foreach (var ev in request.Events ?? [])
+        // One batched lookup for every player referenced in the request instead of a query per event (N+1).
+        var playerIds = events.Select(e => e.PlayerId).Distinct().ToList();
+        var players = await _db.Players.Where(p => playerIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
+
+        foreach (var ev in events)
         {
-            var player = await _db.Players.FirstOrDefaultAsync(p => p.Id == ev.PlayerId, ct);
-            if (player is null) return BadRequest(new { message = $"Unknown player {ev.PlayerId}." });
+            if (!players.TryGetValue(ev.PlayerId, out var player))
+            {
+                return BadRequest(new { message = $"Unknown player {ev.PlayerId}." });
+            }
             if (player.ClubId is null || !validClubIds.Contains(player.ClubId.Value))
             {
                 return BadRequest(new { message = $"Player {ev.PlayerId} is not on either side of this match." });

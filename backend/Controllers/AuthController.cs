@@ -117,9 +117,28 @@ public class AuthController : ControllerBase
         if (user is null) return Unauthorized();
         if (user.TotpEnabled) return Conflict(new { message = "Authenticator MFA is already enabled." });
 
-        var secret = _totpService.GenerateSecret();
-        user.TotpSecretEncrypted = _totpService.ProtectSecret(secret);
-        await _userManager.UpdateAsync(user);
+        // Reuse a still-pending secret instead of generating a new one on every call. Without this,
+        // a duplicate request (React Strict Mode double-invokes effects in dev, or the user simply
+        // reloading this page) silently replaces the secret behind whatever QR code is already on
+        // screen, so the code the user enters next can never match what the server now expects.
+        string secret;
+        if (!string.IsNullOrWhiteSpace(user.TotpSecretEncrypted))
+        {
+            try { secret = _totpService.UnprotectSecret(user.TotpSecretEncrypted); }
+            catch (System.Security.Cryptography.CryptographicException)
+            {
+                secret = _totpService.GenerateSecret();
+                user.TotpSecretEncrypted = _totpService.ProtectSecret(secret);
+                await _userManager.UpdateAsync(user);
+            }
+        }
+        else
+        {
+            secret = _totpService.GenerateSecret();
+            user.TotpSecretEncrypted = _totpService.ProtectSecret(secret);
+            await _userManager.UpdateAsync(user);
+        }
+
         return Ok(new MfaEnrollResponse(secret, _totpService.BuildProvisioningUri(user.Email ?? string.Empty, secret)));
     }
 

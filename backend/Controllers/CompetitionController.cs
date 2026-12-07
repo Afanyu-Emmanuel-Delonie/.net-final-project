@@ -93,8 +93,6 @@ public class CompetitionController : ControllerBase
     public async Task<ActionResult<List<ScorerRow>>> Scorers(Guid seasonId, CancellationToken ct)
     {
         var scorers = await _db.MatchEvents
-            .Include(e => e.Player)
-            .Include(e => e.Club)
             .Where(e => e.Type == MatchEventType.Goal && e.Match!.SeasonId == seasonId)
             .GroupBy(e => new { e.PlayerId, e.ClubId })
             .Select(g => new
@@ -107,9 +105,9 @@ public class CompetitionController : ControllerBase
             .ToListAsync(ct);
 
         var playerIds = scorers.Select(s => s.PlayerId).ToList();
-        var players = await _db.Players.Where(p => playerIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
+        var players = await _db.Players.AsNoTracking().Where(p => playerIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
         var clubIds = scorers.Select(s => s.ClubId).Distinct().ToList();
-        var clubs = await _db.Clubs.Where(c => clubIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, ct);
+        var clubs = await _db.Clubs.AsNoTracking().Where(c => clubIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, ct);
 
         var rows = scorers.Select(s => new ScorerRow(
             s.PlayerId,
