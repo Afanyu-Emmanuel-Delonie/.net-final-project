@@ -9,11 +9,11 @@ name: Deploy backend to MonsterASP
 #     WEBSITE_NAME, SERVER_COMPUTER_NAME, SERVER_USERNAME, SERVER_PASSWORD
 #   App configuration:
 #     DB_CONNECTION_STRING   - MonsterASP "Local access" connection string, with the password
-#     JWT_SIGNING_KEY        - random string, at least 32 characters
-#     SEED_ADMIN_PASSWORD    - password for admin@ffms.local (8+ chars, upper, digit, symbol)
+#     JWT__SIGNINGKEY        - random string, at least 32 characters
+#     SEED__ADMINPASSWORD    - password for admin@ffms.local (8+ chars, upper, digit, symbol)
 #   Optional:
 #     CORS_ALLOWED_ORIGIN    - the frontend URL, e.g. https://ffms-frontend.vercel.app
-#     SMTP_USERNAME, SMTP_PASSWORD, SMTP_FROM_EMAIL - Gmail app-password SMTP; leave unset to log emails instead
+#     SMTP__USERNAME, SMTP__PASSWORD, SMTP__FROMEMAIL - Gmail app-password SMTP; leave unset to log emails instead
 
 on:
   push:
@@ -52,12 +52,12 @@ jobs:
         shell: pwsh
         env:
           DB_CONNECTION_STRING: ${{ secrets.DB_CONNECTION_STRING }}
-          JWT_SIGNING_KEY: ${{ secrets.JWT_SIGNING_KEY }}
-          SEED_ADMIN_PASSWORD: ${{ secrets.SEED_ADMIN_PASSWORD }}
+          JWT_SIGNING_KEY: ${{ secrets.JWT__SIGNINGKEY }}
+          SEED_ADMIN_PASSWORD: ${{ secrets.SEED__ADMINPASSWORD }}
           CORS_ALLOWED_ORIGIN: ${{ secrets.CORS_ALLOWED_ORIGIN }}
-          SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
-          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
-          SMTP_FROM_EMAIL: ${{ secrets.SMTP_FROM_EMAIL }}
+          SMTP_USERNAME: ${{ secrets.SMTP__USERNAME }}
+          SMTP_PASSWORD: ${{ secrets.SMTP__PASSWORD }}
+          SMTP_FROM_EMAIL: ${{ secrets.SMTP__FROMEMAIL }}
         run: |
           foreach ($name in 'DB_CONNECTION_STRING','JWT_SIGNING_KEY','SEED_ADMIN_PASSWORD') {
             if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($name))) {
