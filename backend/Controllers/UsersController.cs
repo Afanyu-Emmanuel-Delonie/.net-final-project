@@ -146,32 +146,6 @@ public class UsersController : ControllerBase
         return NoContent();
     }
 
-    /// <summary>
-    /// Permanently deletes a user. Only allowed once the account is already deactivated, as a
-    /// guard against deleting someone who still has active sessions. Refresh tokens and OTP
-    /// codes cascade-delete with the user (see ApplicationDbContext); audit/decision records
-    /// that merely reference the user's id by value are left in place.
-    /// </summary>
-    [HttpDelete("{id:guid}")]
-    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
-    {
-        var user = await _userManager.FindByIdAsync(id.ToString());
-        if (user is null) return NotFound();
-
-        if (user.IsActive)
-        {
-            return BadRequest(new { message = "Deactivate this user before deleting them." });
-        }
-
-        var result = await _userManager.DeleteAsync(user);
-        if (!result.Succeeded)
-        {
-            return Conflict(new { message = string.Join("; ", result.Errors.Select(e => e.Description)) });
-        }
-
-        return NoContent();
-    }
-
     private static UserResponse ToResponse(AppUser u, string role) => new(
         u.Id, u.Email ?? string.Empty, u.DisplayName, role, u.ClubId, u.RefereeId,
         u.IsActive, u.EmailConfirmed, u.MustChangePassword, u.CreatedAt);

@@ -13,27 +13,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 
-// ---- Load secrets from .env (gitignored; see .env.example) into process env vars ----
-// so appsettings.json/appsettings.Development.json never need to hold real credentials.
-// Real deployment env vars (if already set) always take priority over the .env file.
-var envFilePath = Path.Combine(Directory.GetCurrentDirectory(), ".env");
-if (File.Exists(envFilePath))
-{
-    foreach (var line in File.ReadAllLines(envFilePath))
-    {
-        var trimmed = line.Trim();
-        if (trimmed.Length == 0 || trimmed.StartsWith('#')) continue;
-        var separatorIndex = trimmed.IndexOf('=');
-        if (separatorIndex <= 0) continue;
-        var key = trimmed[..separatorIndex].Trim();
-        var value = trimmed[(separatorIndex + 1)..].Trim().Trim('"');
-        if (Environment.GetEnvironmentVariable(key) is null)
-        {
-            Environment.SetEnvironmentVariable(key, value);
-        }
-    }
-}
-
 var builder = WebApplication.CreateBuilder(args);
 
 // ---- Options -----------------------------------------------------------
@@ -174,11 +153,6 @@ var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
 {
-    // Apply any pending EF Core migrations so a fresh hosted database (e.g. MonsterASP)
-    // gets its schema on first start, and later deploys pick up new migrations automatically.
-    var migrationDb = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-    await migrationDb.Database.MigrateAsync();
-
     await DataSeeder.SeedAsync(scope.ServiceProvider);
     await DemoDataSeeder.SeedAsync(scope.ServiceProvider);
 }

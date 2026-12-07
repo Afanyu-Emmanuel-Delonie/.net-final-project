@@ -30,7 +30,6 @@ public class ApplicationDbContext : IdentityDbContext<AppUser, AppRole, Guid>
     public DbSet<MatchEvent> MatchEvents => Set<MatchEvent>();
     public DbSet<Referee> Referees => Set<Referee>();
     public DbSet<RefereeAssignment> RefereeAssignments => Set<RefereeAssignment>();
-    public DbSet<LeagueRule> LeagueRules => Set<LeagueRule>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

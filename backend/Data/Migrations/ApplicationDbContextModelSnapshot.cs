@@ -368,31 +368,6 @@ namespace backend.Data.Migrations
                     b.ToTable("ClubLicenses");
                 });
 
-            modelBuilder.Entity("backend.Entities.LeagueRule", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("HelpText")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("Label")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<int>("Value")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("LeagueRules");
-                });
-
             modelBuilder.Entity("backend.Entities.Match", b =>
                 {
                     b.Property<Guid>("Id")
@@ -413,9 +388,6 @@ namespace backend.Data.Migrations
 
                     b.Property<DateTime>("KickoffAt")
                         .HasColumnType("datetime2");
-
-                    b.Property<string>("PostponeReason")
-                        .HasColumnType("nvarchar(max)");
 
                     b.Property<Guid>("SeasonId")
                         .HasColumnType("uniqueidentifier");
