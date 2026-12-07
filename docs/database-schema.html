@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>FFMS Database Schema</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    font-family: -apple-system, Segoe UI, Roboto, sans-serif;
+    margin: 0;
+    padding: 1.5rem;
+    background: #fafafa;
+    color: #1a1a1a;
+  }
+  h1 { font-size: 1.3rem; margin: 0 0 .25rem; }
+  p.sub { color: #666; margin: 0 0 1.25rem; font-size: .9rem; }
+  .toolbar { display: flex; gap: .5rem; margin-bottom: 1rem; }
+  .toolbar button {
+    font: inherit; font-size: .85rem; padding: .4rem .75rem;
+    border: 1px solid #ccc; border-radius: 6px; background: #fff; cursor: pointer;
+  }
+  .toolbar button:hover { background: #f0f0f0; }
+  #diagram-wrap {
+    border: 1px solid #ddd; border-radius: 8px; background: #fff;
+    overflow: auto; max-height: 82vh; padding: 1rem;
+  }
+  #diagram { transform-origin: 0 0; }
+  a.file-link { font-size: .85rem; }
+</style>
+</head>
+<body>
+  <h1>FFMS database schema</h1>
+  <p class="sub">
+    Generated from the current EF Core migrations (<a class="file-link" href="database-schema.sql">raw SQL DDL</a>).
+    ASP.NET Identity's own claim/login/token tables are omitted for clarity.
+  </p>
+  <div class="toolbar">
+    <button onclick="zoom(1.2)">Zoom in</button>
+    <button onclick="zoom(1/1.2)">Zoom out</button>
+    <button onclick="resetZoom()">Reset</button>
+  </div>
+  <div id="diagram-wrap">
+    <div id="diagram" class="mermaid">
+erDiagram
+    AspNetRoles ||--o{ AspNetUserRoles : "Role"
+    AspNetUsers ||--o{ AspNetUserRoles : "User"
+    AspNetUsers ||--o{ OtpCodes : "User"
+    AspNetUsers ||--o{ RefreshTokens : "User"
+    Clubs ||--o{ ClubLicenses : "Club"
+    Clubs ||--o{ Players : "Club"
+    Clubs ||--o{ PlayerRegistrations : "Club"
+    Players ||--o{ PlayerRegistrations : "Player"
+    RegistrationWindows ||--o{ PlayerRegistrations : "RegistrationWindow"
+    PlayerRegistrations ||--o{ PlayerDocuments : "PlayerRegistration"
+    Clubs ||--o{ Transfers : "FromClub"
+    Clubs ||--o{ Transfers : "ToClub"
+    Players ||--o{ Transfers : "Player"
+    RegistrationWindows ||--o{ Transfers : "RegistrationWindow"
+    Clubs ||--o{ Matches : "AwayClub"
+    Clubs ||--o{ Matches : "HomeClub"
+    Seasons ||--o{ Matches : "Season"
+    Clubs ||--o{ MatchEvents : "Club"
+    Matches ||--o{ MatchEvents : "Match"
+    Players ||--o{ MatchEvents : "Player"
+    Matches ||--o{ RefereeAssignments : "Match"
+    Referees ||--o{ RefereeAssignments : "Referee"
+
+    AspNetRoles {
+        uniqueidentifier Id PK
+        nvarchar_256_ Name
+        nvarchar_256_ NormalizedName
+        nvarchar_max_ ConcurrencyStamp
+    }
+    AspNetUsers {
+        uniqueidentifier Id PK
+        nvarchar_200_ DisplayName
+        uniqueidentifier ClubId
+        uniqueidentifier RefereeId
+        bit IsActive
+        bit MustChangePassword
+        datetime2 CreatedAt
+        nvarchar_256_ UserName
+        nvarchar_256_ NormalizedUserName
+        nvarchar_256_ Email
+        nvarchar_256_ NormalizedEmail
+        bit EmailConfirmed
+        nvarchar_max_ PasswordHash
+        nvarchar_max_ SecurityStamp
+        nvarchar_max_ ConcurrencyStamp
+        nvarchar_max_ PhoneNumber
+        bit PhoneNumberConfirmed
+        bit TwoFactorEnabled
+        datetimeoffset LockoutEnd
+        bit LockoutEnabled
+        int AccessFailedCount
+    }
+    OutboxMessages {
+        uniqueidentifier Id PK
+        nvarchar_100_ TemplateKey
+        uniqueidentifier RecipientUserId
+        nvarchar_max_ RecipientEmail
+        nvarchar_max_ PayloadJson
+        int Status
+        int Attempts
+        nvarchar_max_ Error
+        int DeliveryStatus
+        datetime2 CreatedAt
+        datetime2 SentAt
+    }
+    AspNetUserRoles {
+        uniqueidentifier UserId PK
+        uniqueidentifier RoleId PK
+    }
+    OtpCodes {
+        uniqueidentifier Id PK
+        uniqueidentifier UserId FK
+        int Purpose
+        nvarchar_max_ CodeHash
+        int Attempts
+        datetime2 CreatedAt
+        datetime2 ExpiresAt
+        datetime2 ConsumedAt
+    }
+    RefreshTokens {
+        uniqueidentifier Id PK
+        uniqueidentifier UserId FK
+        nvarchar_450_ TokenHash
+        datetime2 CreatedAt
+        datetime2 ExpiresAt
+        datetime2 RevokedAt
+        uniqueidentifier ReplacedByTokenId
+        nvarchar_max_ CreatedByIp
+    }
+    AuditLogs {
+        uniqueidentifier Id PK
+        nvarchar_100_ EntityType
+        uniqueidentifier EntityId
+        nvarchar_100_ Action
+        uniqueidentifier PerformedBy
+        datetime2 PerformedAt
+        nvarchar_max_ Details
+    }
+    Clubs {
+        uniqueidentifier Id PK
+        nvarchar_10_ Code
+        nvarchar_200_ Name
+        nvarchar_max_ City
+        nvarchar_max_ Stadium
+        int Founded
+        nvarchar_max_ CrestUrl
+        datetime2 CreatedAt
+    }
+    ClubLicenses {
+        uniqueidentifier Id PK
+        uniqueidentifier ClubId FK
+        nvarchar_450_ Season
+        int Status
+        int FineRwf
+        nvarchar_max_ RejectionReason
+        bit HasGroundCert
+        bit HasFinancials
+        bit HasInsurance
+        bit HasInspection
+        datetime2 SubmittedAt
+        datetime2 DecidedAt
+        uniqueidentifier DecidedBy
+    }
+    Players {
+        uniqueidentifier Id PK
+        nvarchar_100_ FirstName
+        nvarchar_100_ LastName
+        date DateOfBirth
+        nvarchar_max_ Nationality
+        nvarchar_50_ NationalIdOrPassport
+        int Position
+        bit IsForeign
+        int Status
+        nvarchar_50_ LicenseNumber
+        uniqueidentifier ClubId FK
+        datetime2 CreatedAt
+    }
+    RegistrationWindows {
+        uniqueidentifier Id PK
+        nvarchar_200_ Name
+        datetime2 OpensAt
+        datetime2 ClosesAt
+    }
+    PlayerRegistrations {
+        uniqueidentifier Id PK
+        uniqueidentifier PlayerId FK
+        uniqueidentifier ClubId FK
+        uniqueidentifier RegistrationWindowId FK
+        int RegistrationType
+        date ContractStartDate
+        date ContractEndDate
+        int ForeignFeeRwf
+        datetime2 FeePaidAt
+        int Status
+        datetime2 SubmittedAt
+        uniqueidentifier SubmittedBy
+        datetime2 ReviewedAt
+        uniqueidentifier ReviewedBy
+        nvarchar_max_ Remarks
+    }
+    PlayerDocuments {
+        uniqueidentifier Id PK
+        uniqueidentifier PlayerRegistrationId FK
+        int Type
+        nvarchar_max_ StoredPath
+        nvarchar_max_ ContentType
+        bigint SizeBytes
+        datetime2 CreatedAt
+    }
+    Transfers {
+        uniqueidentifier Id PK
+        uniqueidentifier PlayerId FK
+        uniqueidentifier FromClubId FK
+        uniqueidentifier ToClubId FK
+        uniqueidentifier RegistrationWindowId FK
+        date ContractStartDate
+        date ContractEndDate
+        int TransferFeeRwf
+        int Status
+        datetime2 SubmittedAt
+        uniqueidentifier SubmittedBy
+        datetime2 ReviewedAt
+        uniqueidentifier ReviewedBy
+        nvarchar_max_ Remarks
+    }
+    Seasons {
+        uniqueidentifier Id PK
+        nvarchar_50_ Name
+        date StartDate
+        date EndDate
+        bit IsActive
+    }
+    Matches {
+        uniqueidentifier Id PK
+        uniqueidentifier SeasonId FK
+        uniqueidentifier HomeClubId FK
+        uniqueidentifier AwayClubId FK
+        datetime2 KickoffAt
+        nvarchar_200_ Venue
+        int Status
+        int HomeScore
+        int AwayScore
+    }
+    MatchEvents {
+        uniqueidentifier Id PK
+        uniqueidentifier MatchId FK
+        uniqueidentifier PlayerId FK
+        uniqueidentifier ClubId FK
+        int Type
+        int Minute
+    }
+    Referees {
+        uniqueidentifier Id PK
+        nvarchar_100_ FirstName
+        nvarchar_100_ LastName
+        nvarchar_30_ Phone
+        int LicenseLevel
+        int Status
+        datetime2 CreatedAt
+    }
+    RefereeAssignments {
+        uniqueidentifier Id PK
+        uniqueidentifier MatchId FK
+        uniqueidentifier RefereeId FK
+        int Role
+        datetime2 AssignedAt
+        uniqueidentifier AssignedBy
+    }
+    LeagueRules {
+        uniqueidentifier Id PK
+        nvarchar_max_ Label
+        nvarchar_max_ HelpText
+        int Value
+        datetime2 UpdatedAt
+    }
+    </div>
+  </div>
+
+  <script>
+    mermaid.initialize({ startOnLoad: true, theme: "default", er: { useMaxWidth: false } });
+
+    let scale = 1;
+    function applyZoom() {
+      document.getElementById("diagram").style.transform = `scale(${scale})`;
+    }
+    function zoom(factor) {
+      scale *= factor;
+      applyZoom();
+    }
+    function resetZoom() {
+      scale = 1;
+      applyZoom();
+    }
+  </script>
+</body>
+</html>
