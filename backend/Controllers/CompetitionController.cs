@@ -4,6 +4,7 @@ using backend.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace backend.Controllers;
 
@@ -14,15 +15,30 @@ namespace backend.Controllers;
 public class CompetitionController : ControllerBase
 {
     private readonly ApplicationDbContext _db;
+    private readonly IMemoryCache _cache;
 
-    public CompetitionController(ApplicationDbContext db)
+    // Standings only change when a match result is recorded (a few times per matchday), so a
+    // short cache turns a repeated DB round-trip + in-memory re-aggregation into a dictionary
+    // lookup for every request that lands within the window. Trade-off: a result recorded via
+    // MatchesController can take up to this long to show up here - fine for a league table,
+    // not for anything that needs strict real-time consistency.
+    private static readonly TimeSpan StandingsCacheDuration = TimeSpan.FromSeconds(15);
+
+    public CompetitionController(ApplicationDbContext db, IMemoryCache cache)
     {
         _db = db;
+        _cache = cache;
     }
 
     [HttpGet("standings")]
     public async Task<ActionResult<List<StandingRow>>> Standings(Guid seasonId, CancellationToken ct)
     {
+        var cacheKey = $"standings:{seasonId}";
+        if (_cache.TryGetValue(cacheKey, out List<StandingRow>? cached))
+        {
+            return Ok(cached);
+        }
+
         var played = await _db.Matches
             .AsNoTracking()
             .Where(m => m.SeasonId == seasonId && m.Status == MatchStatus.Played)
