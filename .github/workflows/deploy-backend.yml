@@ -1,0 +1,92 @@
+name: Deploy backend to MonsterASP
+
+# Builds the ASP.NET Core API in /backend and publishes it to MonsterASP.NET with Web Deploy.
+# CD: runs when code is merged/pushed into the `production` branch (backend changes only),
+# or manually from the Actions tab. Day-to-day work goes to main; CI (ci.yml) checks it.
+#
+# Required repository secrets (Settings > Secrets and variables > Actions):
+#   Web Deploy (from MonsterASP: Websites > your site > Deploy > "Visual Studio access"):
+#     WEBSITE_NAME, SERVER_COMPUTER_NAME, SERVER_USERNAME, SERVER_PASSWORD
+#   App configuration:
+#     DB_CONNECTION_STRING   - MonsterASP "Local access" connection string, with the password
+#     JWT__SIGNINGKEY        - random string, at least 32 characters
+#     SEED__ADMINPASSWORD    - password for admin@ffms.local (8+ chars, upper, digit, symbol)
+#   Optional:
+#     CORS_ALLOWED_ORIGIN    - the frontend URL, e.g. https://ffms-frontend.vercel.app
+#     SMTP__USERNAME, SMTP__PASSWORD, SMTP__FROMEMAIL - Gmail app-password SMTP; leave unset to log emails instead
+
+on:
+  push:
+    branches: [production]
+    paths:
+      - "backend/**"
+      - ".github/workflows/deploy-backend.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  build_and_deploy:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Publish (self-contained, so the server doesn't need the .NET 10 runtime installed)
+        run: dotnet publish backend.csproj --configuration Release --runtime win-x86 --self-contained true --output ../publish
+
+      - name: Write production settings from secrets
+        shell: pwsh
+        env:
+          DB_CONNECTION_STRING: ${{ secrets.DB_CONNECTION_STRING }}
+          JWT_SIGNING_KEY: ${{ secrets.JWT__SIGNINGKEY }}
+          SEED_ADMIN_PASSWORD: ${{ secrets.SEED__ADMINPASSWORD }}
+          CORS_ALLOWED_ORIGIN: ${{ secrets.CORS_ALLOWED_ORIGIN }}
+          SMTP_USERNAME: ${{ secrets.SMTP__USERNAME }}
+          SMTP_PASSWORD: ${{ secrets.SMTP__PASSWORD }}
+          SMTP_FROM_EMAIL: ${{ secrets.SMTP__FROMEMAIL }}
+        run: |
+          foreach ($name in 'DB_CONNECTION_STRING','JWT_SIGNING_KEY','SEED_ADMIN_PASSWORD') {
+            if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($name))) {
+              throw "Repository secret $name is not set."
+            }
+          }
+          $settings = [ordered]@{
+            ConnectionStrings = @{ Default = $env:DB_CONNECTION_STRING }
+            Jwt  = @{ SigningKey = $env:JWT_SIGNING_KEY }
+            Seed = @{ AdminPassword = $env:SEED_ADMIN_PASSWORD }
+          }
+          if ($env:CORS_ALLOWED_ORIGIN) {
+            $settings.Cors = @{ AllowedOrigins = @($env:CORS_ALLOWED_ORIGIN) }
+          }
+          if ($env:SMTP_USERNAME -and $env:SMTP_PASSWORD) {
+            $settings.Smtp = @{
+              Enabled   = $true
+              Host      = 'smtp.gmail.com'
+              Username  = $env:SMTP_USERNAME
+              Password  = $env:SMTP_PASSWORD
+              FromEmail = $(if ($env:SMTP_FROM_EMAIL) { $env:SMTP_FROM_EMAIL } else { $env:SMTP_USERNAME })
+            }
+          }
+          $settings | ConvertTo-Json -Depth 5 | Set-Content -Path ../publish/appsettings.Production.json -Encoding utf8
+
+      - name: Deploy to MonsterASP (Web Deploy)
+        uses: rasmusbuchholdt/simply-web-deploy@2.1.0
+        with:
+          website-name: ${{ secrets.WEBSITE_NAME }}
+          server-computer-name: ${{ secrets.SERVER_COMPUTER_NAME }}
+          server-username: ${{ secrets.SERVER_USERNAME }}
+          server-password: ${{ secrets.SERVER_PASSWORD }}
