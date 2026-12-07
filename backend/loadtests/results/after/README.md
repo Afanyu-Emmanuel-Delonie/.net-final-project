@@ -1,1 +1,1 @@
-After results are pending the same environment and dataset used for the baseline. The backend change currently projects only the columns needed for standings and uses `AsNoTracking`; the baseline must be captured from the pre-change revision for a valid comparison.
+After results are pending the same environment and dataset used for the baseline. The backend change currently projects only the columns needed for standings and uses `AsNoTracking`; run against the same database snapshot, season, token role, concurrency, and duration as the pre-optimization revision.

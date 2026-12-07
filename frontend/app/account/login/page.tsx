@@ -31,7 +31,7 @@ export default function LoginPage() {
       return;
     }
     if (result.mfaEnrollmentRequired) {
-      router.push("/account/mfa/enroll");
+      router.push("/account/mfa/prompt");
       return;
     }
     router.push(roleHomePath(result.role ?? ""));

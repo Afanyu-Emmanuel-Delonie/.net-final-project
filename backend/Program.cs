@@ -7,6 +7,7 @@ using backend.Options;
 using backend.Services.Audit;
 using backend.Services.Auth;
 using backend.Services.Email;
+using backend.Services.Storage;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
@@ -128,6 +129,7 @@ builder.Services.AddScoped<IOtpService, OtpService>();
 builder.Services.AddScoped<ITotpService, TotpService>();
 builder.Services.AddScoped<IEmailOutbox, EmailOutbox>();
 builder.Services.AddScoped<IAuditLogger, AuditLogger>();
+builder.Services.AddSingleton<IFileStorage, LocalFileStorage>();
 builder.Services.AddSingleton<IEmailTemplateRenderer, EmailTemplateRenderer>();
 
 if (smtpOptions.Enabled)
@@ -189,6 +191,7 @@ app.MapGet("/api/health", () => Results.Ok(new
 {
     status = "ok",
     version = Environment.GetEnvironmentVariable("APP_VERSION")
+        ?? Environment.GetEnvironmentVariable("GIT_COMMIT")
         ?? Environment.GetEnvironmentVariable("RENDER_GIT_COMMIT")
         ?? "local",
     builtAt = Environment.GetEnvironmentVariable("BUILD_TIMESTAMP")

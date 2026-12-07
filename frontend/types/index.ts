@@ -56,6 +56,9 @@ export interface PlayerRegistration {
   hasContract: boolean;
   hasMedical: boolean;
   hasInsurance: boolean;
+  contractDocumentId: string | null;
+  medicalDocumentId: string | null;
+  insuranceDocumentId: string | null;
   feePaid: boolean | null;
   rejectionReason?: string | null;
 }

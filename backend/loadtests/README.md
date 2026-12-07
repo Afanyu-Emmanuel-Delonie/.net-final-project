@@ -1,15 +1,17 @@
 # Standings load test
 
-`standings.js` sends 100% authenticated `GET /api/competition/standings` requests. Defaults are 10 virtual users for 60 seconds, with a one-second pause between requests. Override with `VUS`, `DURATION`, `API_BASE_URL`, `SEASON_ID`, and `ACCESS_TOKEN` environment variables. The JSON summary includes p95 request duration, request rate, and failure rate.
+`standings.js` (k6) and `standings-load.mjs` (Node.js built-in fetch) send 100% authenticated `GET /api/competition/standings` requests. Defaults are 10 virtual users for 60 seconds, with a one-second pause between requests. The Node runner reads `PERF_*` values from the process environment or the ignored `backend/.env`, and writes the summary plus raw samples to `PERF_RESULT_FILE`.
 
-Run from this directory with k6 installed and a seeded API/database:
+Run the Node version from the repository root with a seeded API/database and a dedicated authorized test token:
 
 ```powershell
-$env:API_BASE_URL = 'http://localhost:8080'
-$env:SEASON_ID = '<seeded-season-guid>'
-$env:ACCESS_TOKEN = '<access-token-with-authenticated-role>'
-$env:RESULT_FILE = 'results/baseline/standings.json'
-k6 run standings.js
+$env:PERF_API_BASE_URL = 'https://<deployed-api-host>'
+$env:PERF_SEASON_ID = '<seeded-season-guid>'
+$env:PERF_ACCESS_TOKEN = '<dedicated-test-access-token>'
+$env:PERF_VUS = '10'
+$env:PERF_DURATION_SECONDS = '60'
+$env:PERF_RESULT_FILE = 'backend/loadtests/results/baseline/standings.json'
+node backend/loadtests/standings-load.mjs
 ```
 
-Baseline and after runs must use the same API host, database snapshot, season, token role, virtual users, and duration. This checkout does not include a runnable SQL Server dataset or k6 binary, so no measurements are committed yet; do not treat the JSON summary paths as measured evidence until both runs exist.
+Alternatively, install k6 and run `standings.js` with the `API_BASE_URL`, `SEASON_ID`, `ACCESS_TOKEN`, and `RESULT_FILE` variables. Baseline and after runs must use the same API host, database snapshot, season, token role, virtual users, and duration. Record the environment and seeded club/season/match counts with the run.

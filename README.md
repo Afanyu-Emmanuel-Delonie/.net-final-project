@@ -120,31 +120,21 @@ The seeded demo accounts shown on the login page use the synthetic local passwor
 `ChangeMe123!` and the `@ffms.local` addresses displayed there. First sign-in requires MFA
 enrollment. Change these credentials and do not use them in a deployed environment.
 
-## CI/CD
+## CI
 
 Backend CI is defined in [backend-ci.yml](.github/workflows/backend-ci.yml) and runs restore,
-build, and tests on pushes and pull requests affecting `backend/`. [backend-deploy.yml](.github/workflows/backend-deploy.yml)
-triggers a Render deploy after successful CI on `main` and checks `/api/health` for the deployed
-commit. Configure the `RENDER_DEPLOY_HOOK` Actions secret, `FFMS_API_URL` Actions variable,
-and production database/JWT settings in Render before enabling deployment.
+build, and tests on pushes and pull requests affecting `backend/`.
 Frontend lint and production build run through [frontend-ci.yml](.github/workflows/frontend-ci.yml).
-The external SQL Server must be reachable from Render and migrated with
-`dotnet ef database update` before the first service start. Also set the TOTP key, SMTP
-credentials, and any allowed frontend origin in the host configuration.
 Open the project's [GitHub Actions tab](https://github.com/Afanyu-Emmanuel-Delonie/.net-final-project/actions)
 to view runs.
-
-The Render blueprint uses its free web-service plan for a demo deployment. Render documents
-that free instances are not intended for production and block outbound SMTP on ports 25, 465,
-and 587; the blueprint uses port 2525, so configure an SMTP provider that supports it or move
-the service to a paid plan ([Render free-plan limits](https://render.com/docs/free)).
 
 ## Performance evidence
 
 See [backend load-test instructions](backend/loadtests/README.md) and
 [frontend performance instructions](frontend/perftests/README.md). Result folders identify the
-required baseline and after reports; measured reports are pending a stable hosted API, seeded
-dataset, and k6/Lighthouse runtime.
+required baseline and after reports. Deployment is already complete, but this workspace has no
+deployed API URL or access token for the authenticated load test, and k6/Lighthouse are not
+installed, so measured before/after results are still pending.
 
 ## Team contribution notes
 
