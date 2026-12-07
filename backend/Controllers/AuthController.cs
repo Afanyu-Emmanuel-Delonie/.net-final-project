@@ -23,6 +23,7 @@ public class AuthController : ControllerBase
     private readonly IOtpService _otpService;
     private readonly IEmailOutbox _emailOutbox;
     private readonly ICurrentUserService _currentUser;
+    private readonly ITotpService _totpService;
 
     public AuthController(
         ApplicationDbContext db,
@@ -31,7 +32,8 @@ public class AuthController : ControllerBase
         ITokenService tokenService,
         IOtpService otpService,
         IEmailOutbox emailOutbox,
-        ICurrentUserService currentUser)
+        ICurrentUserService currentUser,
+        ITotpService totpService)
     {
         _db = db;
         _userManager = userManager;
@@ -40,6 +42,7 @@ public class AuthController : ControllerBase
         _otpService = otpService;
         _emailOutbox = emailOutbox;
         _currentUser = currentUser;
+        _totpService = totpService;
     }
 
     /// <summary>Authenticates with email + password and issues an access/refresh token pair. The account's email must be verified first.</summary>
@@ -71,10 +74,76 @@ public class AuthController : ControllerBase
             });
         }
 
+        if (user.TotpEnabled)
+        {
+            return Ok(new MfaLoginResponse(true, _totpService.CreateLoginChallenge(user.Id)));
+        }
+
         var roles = await _userManager.GetRolesAsync(user);
         var access = _tokenService.GenerateAccessToken(user, roles);
         var refresh = await _tokenService.IssueRefreshTokenAsync(user.Id, HttpContext.Connection.RemoteIpAddress?.ToString(), ct);
 
+        return Ok(new LoginResponse(access.Token, access.ExpiresAt, refresh, roles.FirstOrDefault() ?? string.Empty, user.MustChangePassword, MfaEnrollmentRequired: true));
+    }
+
+    /// <summary>Completes sign-in with the authenticator code. The challenge is short-lived and single-use.</summary>
+    [HttpPost("mfa/verify")]
+    public async Task<ActionResult<LoginResponse>> VerifyMfa(MfaVerifyRequest request, CancellationToken ct)
+    {
+        var userId = _totpService.ValidateLoginChallenge(request.ChallengeToken);
+        var user = userId is null ? null : await _userManager.FindByIdAsync(userId.Value.ToString());
+        if (user is null || !user.IsActive || !user.TotpEnabled || string.IsNullOrWhiteSpace(user.TotpSecretEncrypted))
+            return Unauthorized(new { message = "MFA challenge is invalid or expired." });
+
+        string secret;
+        try { secret = _totpService.UnprotectSecret(user.TotpSecretEncrypted); }
+        catch (System.Security.Cryptography.CryptographicException) { return Unauthorized(new { message = "MFA is unavailable for this account." }); }
+        if (!_totpService.VerifyCode(secret, request.Code))
+            return Unauthorized(new { message = "The authenticator code is invalid." });
+
+        var roles = await _userManager.GetRolesAsync(user);
+        var access = _tokenService.GenerateAccessToken(user, roles);
+        var refresh = await _tokenService.IssueRefreshTokenAsync(user.Id, HttpContext.Connection.RemoteIpAddress?.ToString(), ct);
+        return Ok(new LoginResponse(access.Token, access.ExpiresAt, refresh, roles.FirstOrDefault() ?? string.Empty, user.MustChangePassword));
+    }
+
+    /// <summary>Starts authenticator enrollment and returns a secret and otpauth URI for QR/manual setup.</summary>
+    [HttpPost("mfa/enroll")]
+    [Authorize]
+    public async Task<ActionResult<MfaEnrollResponse>> EnrollMfa(CancellationToken ct)
+    {
+        var userId = _currentUser.UserId;
+        var user = userId is null ? null : await _userManager.FindByIdAsync(userId.Value.ToString());
+        if (user is null) return Unauthorized();
+        if (user.TotpEnabled) return Conflict(new { message = "Authenticator MFA is already enabled." });
+
+        var secret = _totpService.GenerateSecret();
+        user.TotpSecretEncrypted = _totpService.ProtectSecret(secret);
+        await _userManager.UpdateAsync(user);
+        return Ok(new MfaEnrollResponse(secret, _totpService.BuildProvisioningUri(user.Email ?? string.Empty, secret)));
+    }
+
+    /// <summary>Confirms the first authenticator code and enables MFA for this account.</summary>
+    [HttpPost("mfa/enroll/verify")]
+    [Authorize]
+    public async Task<ActionResult<LoginResponse>> VerifyMfaEnrollment(MfaEnrollVerifyRequest request, CancellationToken ct)
+    {
+        var userId = _currentUser.UserId;
+        var user = userId is null ? null : await _userManager.FindByIdAsync(userId.Value.ToString());
+        if (user is null) return Unauthorized();
+        if (user.TotpEnabled) return Conflict(new { message = "Authenticator MFA is already enabled." });
+        if (string.IsNullOrWhiteSpace(user.TotpSecretEncrypted)) return BadRequest(new { message = "Start MFA enrollment first." });
+
+        string secret;
+        try { secret = _totpService.UnprotectSecret(user.TotpSecretEncrypted); }
+        catch (System.Security.Cryptography.CryptographicException) { return BadRequest(new { message = "MFA enrollment must be restarted." }); }
+        if (!_totpService.VerifyCode(secret, request.Code)) return BadRequest(new { message = "The authenticator code is invalid." });
+        user.TotpEnabled = true;
+        await _userManager.UpdateAsync(user);
+        await RevokeAllRefreshTokensAsync(user.Id, ct);
+        var roles = await _userManager.GetRolesAsync(user);
+        var access = _tokenService.GenerateAccessToken(user, roles);
+        var refresh = await _tokenService.IssueRefreshTokenAsync(user.Id, HttpContext.Connection.RemoteIpAddress?.ToString(), ct);
         return Ok(new LoginResponse(access.Token, access.ExpiresAt, refresh, roles.FirstOrDefault() ?? string.Empty, user.MustChangePassword));
     }
 

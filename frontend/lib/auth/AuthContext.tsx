@@ -21,6 +21,9 @@ interface LoginResult {
   ok: boolean;
   error?: string;
   role?: Role;
+  mfaRequired?: boolean;
+  challengeToken?: string;
+  mfaEnrollmentRequired?: boolean;
 }
 
 interface AuthContextValue {
@@ -59,13 +62,9 @@ interface MeResponse {
   mustChangePassword: boolean;
 }
 
-interface LoginResponse {
-  accessToken: string;
-  accessTokenExpiresAt: string;
-  refreshToken: string;
-  role: Role;
-  mustChangePassword: boolean;
-}
+type LoginResponse =
+  | { mfaRequired: true; challengeToken: string }
+  | { accessToken: string; accessTokenExpiresAt: string; refreshToken: string; role: Role; mustChangePassword: boolean; mfaEnrollmentRequired: boolean };
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<CurrentUser | null>(null);
@@ -101,12 +100,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           body: { email, password },
           auth: false,
         });
+        if ("challengeToken" in res) {
+          return { ok: true, mfaRequired: true, challengeToken: res.challengeToken };
+        }
         tokenStore.setTokens(res.accessToken, res.accessTokenExpiresAt, res.refreshToken);
         const me = await loadMe();
         if (!me) {
           return { ok: false, error: "Signed in, but could not load your profile." };
         }
-        return { ok: true, role: me.role };
+        return { ok: true, role: me.role, mfaEnrollmentRequired: res.mfaEnrollmentRequired };
       } catch (err) {
         if (err instanceof ApiError) {
           return { ok: false, error: err.message };

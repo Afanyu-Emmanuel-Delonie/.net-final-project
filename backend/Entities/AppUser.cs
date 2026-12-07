@@ -15,5 +15,8 @@ public class AppUser : IdentityUser<Guid>
     public bool IsActive { get; set; } = true;
     public bool MustChangePassword { get; set; } = false;
 
+    public string? TotpSecretEncrypted { get; set; }
+    public bool TotpEnabled { get; set; } = false;
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

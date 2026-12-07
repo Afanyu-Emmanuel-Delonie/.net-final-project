@@ -1,0 +1,1 @@
+Baseline results are pending an API running the pre-optimization standings query and a dedicated authorized test token. See `backend/loadtests/README.md` for the repeatable 10-VU, 60-second Node or k6 run. No synthetic performance figures are presented as measurements.

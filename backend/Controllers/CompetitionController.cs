@@ -4,6 +4,7 @@ using backend.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace backend.Controllers;
 
@@ -14,19 +15,42 @@ namespace backend.Controllers;
 public class CompetitionController : ControllerBase
 {
     private readonly ApplicationDbContext _db;
+    private readonly IMemoryCache _cache;
 
-    public CompetitionController(ApplicationDbContext db)
+    // Standings only change when a match result is recorded (a few times per matchday), so a
+    // short cache turns a repeated DB round-trip + in-memory re-aggregation into a dictionary
+    // lookup for every request that lands within the window. Trade-off: a result recorded via
+    // MatchesController can take up to this long to show up here - fine for a league table,
+    // not for anything that needs strict real-time consistency.
+    private static readonly TimeSpan StandingsCacheDuration = TimeSpan.FromSeconds(15);
+
+    public CompetitionController(ApplicationDbContext db, IMemoryCache cache)
     {
         _db = db;
+        _cache = cache;
     }
 
     [HttpGet("standings")]
     public async Task<ActionResult<List<StandingRow>>> Standings(Guid seasonId, CancellationToken ct)
     {
+        var cacheKey = $"standings:{seasonId}";
+        if (_cache.TryGetValue(cacheKey, out List<StandingRow>? cached))
+        {
+            return Ok(cached);
+        }
+
         var played = await _db.Matches
-            .Include(m => m.HomeClub)
-            .Include(m => m.AwayClub)
+            .AsNoTracking()
             .Where(m => m.SeasonId == seasonId && m.Status == MatchStatus.Played)
+            .Select(m => new
+            {
+                m.HomeClubId,
+                HomeClubName = m.HomeClub!.Name,
+                m.AwayClubId,
+                AwayClubName = m.AwayClub!.Name,
+                m.HomeScore,
+                m.AwayScore,
+            })
             .ToListAsync(ct);
 
         var rows = new Dictionary<Guid, StandingAccumulator>();
@@ -49,8 +73,8 @@ public class CompetitionController : ControllerBase
 
         foreach (var m in played)
         {
-            Accumulate(m.HomeClubId, m.HomeClub?.Name ?? string.Empty, m.HomeScore!.Value, m.AwayScore!.Value);
-            Accumulate(m.AwayClubId, m.AwayClub?.Name ?? string.Empty, m.AwayScore!.Value, m.HomeScore!.Value);
+            Accumulate(m.HomeClubId, m.HomeClubName, m.HomeScore!.Value, m.AwayScore!.Value);
+            Accumulate(m.AwayClubId, m.AwayClubName, m.AwayScore!.Value, m.HomeScore!.Value);
         }
 
         var table = rows.Values

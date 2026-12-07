@@ -89,6 +89,9 @@ export const RegistrationsApi = {
         hasContract: r.documents.some((d) => d.type === "Contract"),
         hasMedical: r.documents.some((d) => d.type === "MedicalReport"),
         hasInsurance: r.documents.some((d) => d.type === "Insurance"),
+        contractDocumentId: r.documents.find((d) => d.type === "Contract")?.id ?? null,
+        medicalDocumentId: r.documents.find((d) => d.type === "MedicalReport")?.id ?? null,
+        insuranceDocumentId: r.documents.find((d) => d.type === "Insurance")?.id ?? null,
         feePaid: r.foreignFeeRwf !== null ? r.feePaidAt !== null : null,
         rejectionReason: r.remarks,
       };

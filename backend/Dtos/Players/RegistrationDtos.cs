@@ -41,6 +41,8 @@ public record RegistrationDecisionRequest(
 
 public record PlayerDocumentResponse(Guid Id, PlayerDocumentType Type, string StoredPath, string? ContentType, long? SizeBytes, DateTime CreatedAt);
 
+public record UploadedDocumentResponse(string StoredPath, string ContentType, long SizeBytes);
+
 public record RegistrationResponse(
     Guid Id,
     Guid PlayerId,

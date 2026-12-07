@@ -25,6 +25,15 @@ export default function LoginPage() {
       setError(result.error ?? "Sign in failed.");
       return;
     }
+    if (result.mfaRequired && result.challengeToken) {
+      sessionStorage.setItem("ffms-mfa-challenge", result.challengeToken);
+      router.push("/account/mfa");
+      return;
+    }
+    if (result.mfaEnrollmentRequired) {
+      router.push("/account/mfa/prompt");
+      return;
+    }
     router.push(roleHomePath(result.role ?? ""));
   };
 

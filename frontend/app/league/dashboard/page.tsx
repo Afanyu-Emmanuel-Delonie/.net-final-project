@@ -13,8 +13,10 @@ import {
   SeasonResultsDonut,
   PointsProgressionChart,
 } from "@/components/staff/DashboardCharts";
+import { useAuth } from "@/lib/auth/AuthContext";
 
 export default function LeagueDashboardPage() {
+  const { user } = useAuth();
   const { workspace: w, loading, error } = useLeagueWorkspace();
 
   if (loading || error) {
@@ -62,7 +64,7 @@ export default function LeagueDashboardPage() {
       {/* page header */}
       <div className="staff-page-header" style={{ marginBottom: "1rem" }}>
         <div>
-          <h2 style={{ fontSize: "1.1rem", marginBottom: ".2rem" }}>Good morning, Alice</h2>
+          <h2 style={{ fontSize: "1.1rem", marginBottom: ".2rem" }}>Good morning, {user?.displayName ?? "there"}</h2>
           <p style={{ fontSize: ".82rem", margin: 0 }}>
             Rwanda Premier League {w.seasonName} · Matchday {w.matchdayPlayed} of {w.totalMatchdays}.
           </p>

@@ -1,9 +1,80 @@
-import React from "react";
+"use client";
+
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { StaffShell } from "@/components/staff/StaffShell";
 import { StaffNavigation } from "@/components/staff/StaffNavigation";
+import { useAuth } from "@/lib/auth/AuthContext";
+import { SeasonsApi } from "@/lib/api/seasons";
+import { MatchesApi, BackendMatchResponse } from "@/lib/api/matches";
+import { ClubsApi } from "@/lib/api/clubs";
+import { PlayersApi } from "@/lib/api/players";
+import { formatDisplayTime } from "@/lib/services/matchSchedule";
+import { ApiError } from "@/lib/api/client";
+
+interface StaffSummary {
+  totalClubs: number;
+  totalPlayers: number;
+  needsResult: { match: BackendMatchResponse; home: string; away: string }[];
+  upcoming: { match: BackendMatchResponse; home: string; away: string }[];
+}
+
+const EMPTY: StaffSummary = { totalClubs: 0, totalPlayers: 0, needsResult: [], upcoming: [] };
 
 export default function StaffDashboardPage() {
+  const { user } = useAuth();
+  const [summary, setSummary] = useState<StaffSummary>(EMPTY);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const seasons = await SeasonsApi.list();
+        const season = seasons.find((s) => s.isActive) ?? seasons[0];
+
+        const [matches, clubs, players] = await Promise.all([
+          season ? MatchesApi.list(season.id) : Promise.resolve([]),
+          ClubsApi.list(),
+          PlayersApi.listRaw(),
+        ]);
+
+        const nameByClubId = new Map(clubs.map((c) => [c.id, c.name]));
+        const withNames = (m: BackendMatchResponse) => ({
+          match: m,
+          home: nameByClubId.get(m.homeClubId) ?? m.homeClubName,
+          away: nameByClubId.get(m.awayClubId) ?? m.awayClubName,
+        });
+
+        const now = Date.now();
+        const needsResult = matches
+          .filter((m) => m.status === "Scheduled" && new Date(m.kickoffAt).getTime() <= now)
+          .sort((a, b) => new Date(a.kickoffAt).getTime() - new Date(b.kickoffAt).getTime())
+          .map(withNames);
+
+        const upcoming = matches
+          .filter((m) => m.status === "Scheduled" && new Date(m.kickoffAt).getTime() > now)
+          .sort((a, b) => new Date(a.kickoffAt).getTime() - new Date(b.kickoffAt).getTime())
+          .slice(0, 4)
+          .map(withNames);
+
+        setSummary({ totalClubs: clubs.length, totalPlayers: players.length, needsResult, upcoming });
+      } catch (err) {
+        setError(err instanceof ApiError ? err.message : "Could not load the dashboard.");
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  if (loading || error) {
+    return (
+      <StaffShell requiredRoles={["Staff"]} pageTitle="Dashboard" eyebrow="FFMS operations staff" roleLabel="Operations staff" navigation={<StaffNavigation />}>
+        <div className="staff-empty"><strong>{error ?? "Loading dashboard…"}</strong></div>
+      </StaffShell>
+    );
+  }
+
   return (
     <StaffShell
       requiredRoles={["Staff"]}
@@ -14,7 +85,7 @@ export default function StaffDashboardPage() {
     >
       <div className="staff-page-header">
         <div>
-          <h2>Good morning, Staff</h2>
+          <h2>Good morning, {user?.displayName ?? "there"}</h2>
           <p>Here is what needs your attention across the current Rwanda Premier League season.</p>
         </div>
         <Link className="btn-ffms btn-ffms-green" href="/staff/matches">
@@ -29,30 +100,30 @@ export default function StaffDashboardPage() {
         <div className="row g-3">
           <div className="col-6 col-xl-3">
             <article className="staff-card staff-stat">
-              <p className="staff-stat__label">Licensed clubs</p>
-              <p className="staff-stat__value">16</p>
-              <span className="staff-help">14 in the Premier League</span>
+              <p className="staff-stat__label">Clubs</p>
+              <p className="staff-stat__value">{summary.totalClubs}</p>
+              <span className="staff-help">In the federation</span>
             </article>
           </div>
           <div className="col-6 col-xl-3">
             <article className="staff-card staff-stat">
               <p className="staff-stat__label">Registered players</p>
-              <p className="staff-stat__value">384</p>
-              <span className="staff-help">18 added this month</span>
+              <p className="staff-stat__value">{summary.totalPlayers}</p>
+              <span className="staff-help">Across all clubs</span>
             </article>
           </div>
           <div className="col-6 col-xl-3">
             <article className="staff-card staff-stat">
-              <p className="staff-stat__label">Pending registrations</p>
-              <p className="staff-stat__value">7</p>
-              <span className="staff-help">Oldest request: 2 days</span>
+              <p className="staff-stat__label">Results pending</p>
+              <p className="staff-stat__value">{summary.needsResult.length}</p>
+              <span className="staff-help">Matches already played</span>
             </article>
           </div>
           <div className="col-6 col-xl-3">
             <article className="staff-card staff-stat">
-              <p className="staff-stat__label">Pending transfers</p>
-              <p className="staff-stat__value">4</p>
-              <span className="staff-help">2 need your review</span>
+              <p className="staff-stat__label">Upcoming fixtures</p>
+              <p className="staff-stat__value">{summary.upcoming.length}</p>
+              <span className="staff-help">Next on the calendar</span>
             </article>
           </div>
         </div>
@@ -62,42 +133,29 @@ export default function StaffDashboardPage() {
         <section className="col-xl-7" aria-labelledby="approval-title">
           <article className="staff-card">
             <div className="staff-card__header">
-              <h3 id="approval-title">Waiting for approval</h3>
-              <Link className="section__link" href="/staff/transfers">
+              <h3 id="approval-title">Results needing entry</h3>
+              <Link className="section__link" href="/staff/matches">
                 View all
               </Link>
             </div>
             <div className="staff-card__body">
-              <ul className="staff-list">
-                <li className="staff-list__item">
-                  <div>
-                    <strong>Player registration</strong>
-                    <small>Eric Mugisha · APR FC · Submitted today</small>
-                  </div>
-                  <span className="staff-status staff-status--pending">Pending</span>
-                </li>
-                <li className="staff-list__item">
-                  <div>
-                    <strong>Transfer request</strong>
-                    <small>Claude Bizimana · Rayon Sports to Police FC</small>
-                  </div>
-                  <span className="staff-status staff-status--pending">Pending</span>
-                </li>
-                <li className="staff-list__item">
-                  <div>
-                    <strong>Club license renewal</strong>
-                    <small>Etincelles FC · Submitted 1 day ago</small>
-                  </div>
-                  <span className="staff-status staff-status--pending">Pending</span>
-                </li>
-                <li className="staff-list__item">
-                  <div>
-                    <strong>Player registration</strong>
-                    <small>Divine Uwamahoro · Mukura VS · Submitted 2 days ago</small>
-                  </div>
-                  <span className="staff-status staff-status--pending">Pending</span>
-                </li>
-              </ul>
+              {summary.needsResult.length === 0 ? (
+                <p className="staff-help mb-0">Nothing waiting on a result right now.</p>
+              ) : (
+                <ul className="staff-list">
+                  {summary.needsResult.slice(0, 4).map(({ match, home, away }) => (
+                    <li key={match.id} className="staff-list__item">
+                      <div>
+                        <strong>{home} v {away}</strong>
+                        <small>{formatDisplayTime(match.kickoffAt)}</small>
+                      </div>
+                      <Link href={`/staff/matches/${match.id}`} className="staff-status staff-status--pending">
+                        Enter result
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </article>
         </section>
@@ -111,29 +169,21 @@ export default function StaffDashboardPage() {
               </Link>
             </div>
             <div className="staff-card__body">
-              <ul className="staff-list">
-                <li className="staff-list__item">
-                  <div>
-                    <strong>Rayon Sports v Police FC</strong>
-                    <small>Kigali Pelé Stadium · Sat 28 Nov, 15:00</small>
-                  </div>
-                  <span className="staff-status staff-status--scheduled">Scheduled</span>
-                </li>
-                <li className="staff-list__item">
-                  <div>
-                    <strong>Mukura VS v APR FC</strong>
-                    <small>Huye Stadium · Sat 28 Nov, 15:00</small>
-                  </div>
-                  <span className="staff-status staff-status--scheduled">Scheduled</span>
-                </li>
-                <li className="staff-list__item">
-                  <div>
-                    <strong>Etincelles FC v Marines FC</strong>
-                    <small>Umuganda Stadium · Sun 29 Nov, 15:00</small>
-                  </div>
-                  <span className="staff-status staff-status--scheduled">Scheduled</span>
-                </li>
-              </ul>
+              {summary.upcoming.length === 0 ? (
+                <p className="staff-help mb-0">No upcoming fixtures scheduled.</p>
+              ) : (
+                <ul className="staff-list">
+                  {summary.upcoming.map(({ match, home, away }) => (
+                    <li key={match.id} className="staff-list__item">
+                      <div>
+                        <strong>{home} v {away}</strong>
+                        <small>{match.venue ?? "Venue TBC"} · {formatDisplayTime(match.kickoffAt)}</small>
+                      </div>
+                      <span className="staff-status staff-status--scheduled">Scheduled</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </article>
         </section>

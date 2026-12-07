@@ -29,6 +29,8 @@ export default function ForgotPasswordPage() {
       });
       // Always advance — backend never reveals whether email exists
       setStep("otp");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Something went wrong.");
     } finally {
       setLoading(false);
     }
@@ -85,6 +87,7 @@ export default function ForgotPasswordPage() {
                     required
                   />
                 </div>
+                {error && <p className="text-danger small mb-2">{error}</p>}
                 <button type="submit" className="btn-ffms btn-ffms-green auth-submit" disabled={loading}>
                   {loading ? "Sending…" : "Send code"}
                 </button>

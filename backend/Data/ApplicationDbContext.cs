@@ -31,6 +31,7 @@ public class ApplicationDbContext : IdentityDbContext<AppUser, AppRole, Guid>
     public DbSet<Referee> Referees => Set<Referee>();
     public DbSet<RefereeAssignment> RefereeAssignments => Set<RefereeAssignment>();
     public DbSet<LeagueRule> LeagueRules => Set<LeagueRule>();
+    public DbSet<AccessRequest> AccessRequests => Set<AccessRequest>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -86,6 +87,18 @@ public class ApplicationDbContext : IdentityDbContext<AppUser, AppRole, Guid>
             // reach its own club's license rows. Enforced once, here - not re-checked by
             // hand in every controller action.
             b.HasQueryFilter(l => _currentUser.Role != Entities.Roles.Club || l.ClubId == _currentUser.ClubId);
+        });
+
+        builder.Entity<AccessRequest>(b =>
+        {
+            b.Property(r => r.FullName).HasMaxLength(200).IsRequired();
+            b.Property(r => r.Email).HasMaxLength(256).IsRequired();
+            b.Property(r => r.RequestedRole).HasMaxLength(50).IsRequired();
+            b.HasOne(r => r.Club)
+                .WithMany()
+                .HasForeignKey(r => r.ClubId)
+                .OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(r => r.Email);
         });
 
         builder.Entity<AuditLog>(b =>
