@@ -96,7 +96,7 @@ export const LeagueWorkspaceService = {
           referee: refereeByMatchId.get(m.id) ?? null,
           squadHome: true,
           squadAway: true,
-          postponeReason: null,
+          postponeReason: m.postponeReason,
         };
       });
 
@@ -165,7 +165,7 @@ export const LeagueWorkspaceService = {
         if (ev.type !== "YellowCard" && ev.type !== "RedCard") continue;
         const existing = disciplineMap.get(ev.playerId) ?? {
           playerName: ev.playerName,
-          code: codeFor(ev.clubId, ev.clubId),
+          code: codeByClubId.get(ev.clubId) ?? "—",
           yellow: 0,
           red: 0,
           suspended: statusByPlayerId.get(ev.playerId) === "Suspended",

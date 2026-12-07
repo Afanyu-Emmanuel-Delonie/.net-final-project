@@ -414,6 +414,9 @@ namespace backend.Data.Migrations
                     b.Property<DateTime>("KickoffAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("PostponeReason")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<Guid>("SeasonId")
                         .HasColumnType("uniqueidentifier");
 

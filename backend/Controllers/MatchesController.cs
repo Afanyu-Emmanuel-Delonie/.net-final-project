@@ -72,10 +72,12 @@ public class MatchesController : ControllerBase
     /// <summary>
     /// Records a final score plus any goals/cards. A RedCard, or a player's 3rd (or every
     /// subsequent 3rd) YellowCard of the season, auto-suspends that player (Player.Status)
-    /// until an admin lifts it via PATCH /api/players/{id}/status.
+    /// until an admin lifts it via PATCH /api/players/{id}/status. Staff may record results too -
+    /// match reporting is one of its core duties (see Roles.Staff) - but may not create, postpone
+    /// or reschedule fixtures, which stay League/Admin scheduling decisions.
     /// </summary>
     [HttpPatch("{id:guid}/result")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.League}")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.League},{Roles.Staff}")]
     public async Task<ActionResult<MatchResponse>> RecordResult(Guid id, RecordResultRequest request, CancellationToken ct)
     {
         var match = await _db.Matches.FirstOrDefaultAsync(m => m.Id == id, ct);
@@ -140,6 +142,10 @@ public class MatchesController : ControllerBase
         {
             return BadRequest(new { message = "Played can only be set via the result endpoint." });
         }
+        if (request.Status == MatchStatus.Postponed && string.IsNullOrWhiteSpace(request.Reason))
+        {
+            return BadRequest(new { message = "A reason is required to postpone a match." });
+        }
 
         var match = await _db.Matches.FirstOrDefaultAsync(m => m.Id == id, ct);
         if (match is null) return NotFound();
@@ -149,6 +155,28 @@ public class MatchesController : ControllerBase
         }
 
         match.Status = request.Status;
+        match.PostponeReason = request.Status == MatchStatus.Postponed ? request.Reason!.Trim() : null;
+        await _db.SaveChangesAsync(ct);
+
+        var full = await Query().FirstAsync(m => m.Id == match.Id, ct);
+        return Ok((await ToResponsesAsync([full], ct)).Single());
+    }
+
+    /// <summary>Moves a match to a new kickoff time and marks it Scheduled - the "when" step after a postpone.</summary>
+    [HttpPatch("{id:guid}/reschedule")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.League}")]
+    public async Task<ActionResult<MatchResponse>> Reschedule(Guid id, RescheduleMatchRequest request, CancellationToken ct)
+    {
+        var match = await _db.Matches.FirstOrDefaultAsync(m => m.Id == id, ct);
+        if (match is null) return NotFound();
+        if (match.Status == MatchStatus.Played)
+        {
+            return Conflict(new { message = "This match's result has already been recorded." });
+        }
+
+        match.KickoffAt = request.KickoffAt;
+        match.Status = MatchStatus.Scheduled;
+        match.PostponeReason = null;
         await _db.SaveChangesAsync(ct);
 
         var full = await Query().FirstAsync(m => m.Id == match.Id, ct);
@@ -171,7 +199,7 @@ public class MatchesController : ControllerBase
 
         return matches.Select(m => new MatchResponse(
             m.Id, m.SeasonId, m.HomeClubId, m.HomeClub?.Name ?? string.Empty, m.AwayClubId, m.AwayClub?.Name ?? string.Empty,
-            m.KickoffAt, m.Venue, m.Status, m.HomeScore, m.AwayScore,
+            m.KickoffAt, m.Venue, m.Status, m.HomeScore, m.AwayScore, m.PostponeReason,
             eventsByMatch.GetValueOrDefault(m.Id, []))).ToList();
     }
 }

@@ -47,6 +47,48 @@ export default function ClubProfilePage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  const [showEdit, setShowEdit] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editCity, setEditCity] = useState("");
+  const [editStadium, setEditStadium] = useState("");
+  const [editFounded, setEditFounded] = useState("");
+  const [editCrestUrl, setEditCrestUrl] = useState("");
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+
+  const openEdit = () => {
+    if (!profile) return;
+    setEditName(profile.name);
+    setEditCity(profile.city ?? "");
+    setEditStadium(profile.stadium ?? "");
+    setEditFounded(profile.founded ? String(profile.founded) : "");
+    setEditCrestUrl(profile.crestUrl ?? "");
+    setEditError(null);
+    setShowEdit(true);
+  };
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!profile || !editName.trim()) return;
+    setSavingProfile(true);
+    setEditError(null);
+    try {
+      const updated = await ClubsApi.update(profile.id, {
+        name: editName.trim(),
+        city: editCity.trim() || null,
+        stadium: editStadium.trim() || null,
+        founded: editFounded ? Number(editFounded) : null,
+        crestUrl: editCrestUrl.trim() || null,
+      });
+      setProfile(updated);
+      setShowEdit(false);
+    } catch (err) {
+      setEditError(err instanceof ApiError ? err.message : "Could not save the club profile.");
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
   useEffect(() => {
     if (!user?.clubId) return;
     (async () => {
@@ -239,6 +281,9 @@ export default function ClubProfilePage() {
           <section className="staff-card" style={{ height: "100%" }}>
             <div className="staff-card__header">
               <h3>Club details</h3>
+              <button type="button" className="btn btn-sm btn-outline-primary" onClick={openEdit}>
+                Edit
+              </button>
             </div>
             <div className="staff-card__body">
               <ul className="staff-list">
@@ -350,6 +395,51 @@ export default function ClubProfilePage() {
               </button>
               <button type="submit" className="btn-ffms btn-ffms-green" style={{ fontSize: ".875rem" }} disabled={submitting}>
                 {submitting ? "Submitting…" : "Submit to FERWAFA"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Edit club profile modal */}
+      {showEdit && (
+        <div className="staff-modal-backdrop" onClick={() => !savingProfile && setShowEdit(false)}>
+          <form
+            className="staff-modal"
+            onSubmit={handleSaveProfile}
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: 440 }}
+          >
+            <h3>Edit club profile</h3>
+            <div className="form-field" style={{ marginBottom: ".75rem" }}>
+              <label htmlFor="edit-name">Official name</label>
+              <input id="edit-name" value={editName} onChange={(e) => setEditName(e.target.value)} required />
+            </div>
+            <div className="form-field" style={{ marginBottom: ".75rem" }}>
+              <label htmlFor="edit-city">Home city</label>
+              <input id="edit-city" value={editCity} onChange={(e) => setEditCity(e.target.value)} />
+            </div>
+            <div className="form-field" style={{ marginBottom: ".75rem" }}>
+              <label htmlFor="edit-stadium">Primary stadium</label>
+              <input id="edit-stadium" value={editStadium} onChange={(e) => setEditStadium(e.target.value)} />
+            </div>
+            <div className="form-field" style={{ marginBottom: ".75rem" }}>
+              <label htmlFor="edit-founded">Year founded</label>
+              <input id="edit-founded" type="number" min={1800} max={2100} value={editFounded} onChange={(e) => setEditFounded(e.target.value)} />
+            </div>
+            <div className="form-field" style={{ marginBottom: ".75rem" }}>
+              <label htmlFor="edit-crest">Crest URL</label>
+              <input id="edit-crest" value={editCrestUrl} onChange={(e) => setEditCrestUrl(e.target.value)} placeholder="https://…" />
+            </div>
+            {editError && (
+              <p style={{ color: "var(--bs-danger)", fontSize: ".82rem", margin: ".5rem 0 0" }}>{editError}</p>
+            )}
+            <div className="staff-modal__actions" style={{ marginTop: "1rem" }}>
+              <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setShowEdit(false)} disabled={savingProfile}>
+                Cancel
+              </button>
+              <button type="submit" className="btn-ffms btn-ffms-green" style={{ fontSize: ".875rem" }} disabled={savingProfile}>
+                {savingProfile ? "Saving…" : "Save changes"}
               </button>
             </div>
           </form>

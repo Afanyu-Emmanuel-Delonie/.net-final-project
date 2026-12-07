@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AuthVisual } from "@/components/AuthVisual";
 import { roleHomePath, useAuth } from "@/lib/auth/AuthContext";
+import { PasswordInput } from "@/components/PasswordInput";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -53,9 +54,8 @@ export default function LoginPage() {
             </div>
             <div className="form-field">
               <label htmlFor="password">Password</label>
-              <input
+              <PasswordInput
                 id="password"
-                type="password"
                 autoComplete="current-password"
                 placeholder="••••••••"
                 value={password}

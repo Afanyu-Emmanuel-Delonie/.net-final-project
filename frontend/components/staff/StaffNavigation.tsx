@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 import {
   IconDashboard,
   IconBuilding,
-  IconUser,
   IconSwap,
   IconClipboard,
   IconExternalLink,
@@ -48,22 +47,12 @@ export function StaffNavigation({ onItemClick }: { onItemClick?: () => void }) {
         </Link>
         <Link
           className="staff-nav__link"
-          href="/staff/players/register"
-          aria-current={isActive("/staff/players/register") ? "page" : undefined}
-          onClick={onItemClick}
-        >
-          <IconUser />
-          <span>Players</span>
-        </Link>
-        <Link
-          className="staff-nav__link"
           href="/staff/transfers"
           aria-current={isActive("/staff/transfers") ? "page" : undefined}
           onClick={onItemClick}
         >
           <IconSwap />
           <span>Transfers</span>
-          <span className="staff-nav__count">4</span>
         </Link>
         <Link
           className="staff-nav__link"

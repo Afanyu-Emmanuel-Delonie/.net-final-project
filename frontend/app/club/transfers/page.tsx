@@ -5,6 +5,7 @@ import { StaffShell } from "@/components/staff/StaffShell";
 import { ClubNavigation } from "@/components/staff/ClubNavigation";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { TransfersApi, BackendTransferResponse } from "@/lib/api/transfers";
+import { PlayersApi, TransferSearchResult } from "@/lib/api/players";
 import { WindowsApi } from "@/lib/api/windows";
 import { ApiError } from "@/lib/api/client";
 import { IconSearch, IconX } from "@/components/staff/icons";
@@ -42,7 +43,10 @@ export default function ClubTransfersPage() {
   const [tab, setTab] = useState<Tab>("all");
   const [search, setSearch] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
-  const [playerId, setPlayerId] = useState("");
+  const [playerQuery, setPlayerQuery] = useState("");
+  const [playerResults, setPlayerResults] = useState<TransferSearchResult[]>([]);
+  const [playerSearchLoading, setPlayerSearchLoading] = useState(false);
+  const [selectedPlayer, setSelectedPlayer] = useState<TransferSearchResult | null>(null);
   const [contractStart, setContractStart] = useState("");
   const [contractEnd, setContractEnd] = useState("");
   const [transferFee, setTransferFee] = useState("");
@@ -85,6 +89,25 @@ export default function ClubTransfersPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.clubId]);
 
+  useEffect(() => {
+    if (selectedPlayer || playerQuery.trim().length < 2) {
+      setPlayerResults([]);
+      return;
+    }
+    setPlayerSearchLoading(true);
+    const handle = setTimeout(async () => {
+      try {
+        const results = await PlayersApi.search(playerQuery.trim());
+        setPlayerResults(results);
+      } catch {
+        setPlayerResults([]);
+      } finally {
+        setPlayerSearchLoading(false);
+      }
+    }, 300);
+    return () => clearTimeout(handle);
+  }, [playerQuery, selectedPlayer]);
+
   const filtered = transfers.filter((t) => {
     if (tab === "incoming" && t.direction !== "Incoming") return false;
     if (tab === "outgoing" && t.direction !== "Outgoing") return false;
@@ -101,25 +124,32 @@ export default function ClubTransfersPage() {
   const pendingCount = transfers.filter((t) => t.status === "Pending").length;
   const hasFilters = search;
 
+  const closeModal = () => {
+    setModalOpen(false);
+    setSelectedPlayer(null);
+    setPlayerQuery("");
+    setPlayerResults([]);
+    setContractStart("");
+    setContractEnd("");
+    setTransferFee("");
+    setSubmitError(null);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!playerId.trim() || !contractStart || !contractEnd || !openWindow) return;
+    if (!selectedPlayer || !contractStart || !contractEnd || !openWindow) return;
     setSubmitting(true);
     setSubmitError(null);
     try {
       await TransfersApi.submit({
-        playerId: playerId.trim(),
+        playerId: selectedPlayer.id,
         registrationWindowId: openWindow.id,
         contractStartDate: contractStart,
         contractEndDate: contractEnd,
         transferFeeRwf: transferFee ? Number(transferFee) : undefined,
       });
       await load();
-      setModalOpen(false);
-      setPlayerId("");
-      setContractStart("");
-      setContractEnd("");
-      setTransferFee("");
+      closeModal();
     } catch (err) {
       setSubmitError(err instanceof ApiError ? err.message : "Could not submit the transfer request.");
     } finally {
@@ -292,7 +322,7 @@ export default function ClubTransfersPage() {
       {modalOpen && (
         <div
           className="staff-modal-backdrop"
-          onClick={() => setModalOpen(false)}
+          onClick={closeModal}
         >
           <div
             className="staff-modal"
@@ -305,20 +335,71 @@ export default function ClubTransfersPage() {
             <h3 id="tr-modal-title">New transfer request</h3>
             <p style={{ color: "var(--ffms-muted)", fontSize: ".875rem", margin: "0 0 1rem" }}>
               Window: <strong>{openWindow?.name}</strong>. This requests to sign a player currently
-              registered at another club — ask FERWAFA or the player&apos;s current club for their
-              player ID.
+              registered at another club — search for them by name below.
             </p>
             <form onSubmit={handleSubmit}>
-              <div className="form-field">
-                <label htmlFor="tr-player-id">Player ID</label>
+              <div className="form-field" style={{ position: "relative" }}>
+                <label htmlFor="tr-player-search">Player name</label>
                 <input
-                  id="tr-player-id"
+                  id="tr-player-search"
                   type="text"
-                  value={playerId}
-                  onChange={(e) => setPlayerId(e.target.value)}
-                  placeholder="e.g. 3fa85f64-5717-4562-b3fc-2c963f66afa6"
+                  value={playerQuery}
+                  onChange={(e) => {
+                    setPlayerQuery(e.target.value);
+                    setSelectedPlayer(null);
+                  }}
+                  placeholder="Start typing a player's name…"
+                  autoComplete="off"
                   required
                 />
+                {!selectedPlayer && playerQuery.trim().length >= 2 && (
+                  <div
+                    className="staff-card"
+                    style={{
+                      position: "absolute",
+                      top: "100%",
+                      left: 0,
+                      right: 0,
+                      zIndex: 5,
+                      maxHeight: 220,
+                      overflowY: "auto",
+                      margin: "2px 0 0",
+                      padding: ".25rem",
+                    }}
+                  >
+                    {playerSearchLoading ? (
+                      <p className="staff-help" style={{ margin: ".4rem .5rem" }}>Searching…</p>
+                    ) : playerResults.length === 0 ? (
+                      <p className="staff-help" style={{ margin: ".4rem .5rem" }}>No matching players found.</p>
+                    ) : (
+                      playerResults.map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedPlayer(p);
+                            setPlayerQuery(`${p.firstName} ${p.lastName}`);
+                            setPlayerResults([]);
+                          }}
+                          style={{
+                            display: "block",
+                            width: "100%",
+                            textAlign: "left",
+                            padding: ".45rem .6rem",
+                            background: "none",
+                            border: "none",
+                            borderRadius: "var(--ffms-radius-sm)",
+                            cursor: "pointer",
+                          }}
+                          className="staff-dropdown-option"
+                        >
+                          <span style={{ fontWeight: 600 }}>{p.firstName} {p.lastName}</span>
+                          <span className="staff-help" style={{ display: "block" }}>{p.clubName} · {p.position}</span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
               </div>
               <div className="form-field">
                 <label htmlFor="tr-start">Contract start date</label>
@@ -357,7 +438,7 @@ export default function ClubTransfersPage() {
                 <button
                   type="button"
                   className="btn btn-sm btn-outline-secondary"
-                  onClick={() => setModalOpen(false)}
+                  onClick={closeModal}
                   disabled={submitting}
                 >
                   Cancel
@@ -366,7 +447,7 @@ export default function ClubTransfersPage() {
                   type="submit"
                   className="btn-ffms btn-ffms-green"
                   style={{ fontSize: ".875rem" }}
-                  disabled={!playerId.trim() || !contractStart || !contractEnd || submitting}
+                  disabled={!selectedPlayer || !contractStart || !contractEnd || submitting}
                 >
                   {submitting ? "Submitting…" : "Submit to FERWAFA"}
                 </button>

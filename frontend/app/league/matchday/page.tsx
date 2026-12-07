@@ -12,6 +12,10 @@ import { MatchRecord } from "@/types";
 export default function MatchdayControlPage() {
   const { workspace, loading, error, reload } = useLeagueWorkspace();
   const [scoreInput, setScoreInput] = useState<{ id: string; home: string; away: string } | null>(null);
+  const [postponeTarget, setPostponeTarget] = useState<MatchRecord | null>(null);
+  const [postponeReason, setPostponeReason] = useState("");
+  const [rescheduleTarget, setRescheduleTarget] = useState<MatchRecord | null>(null);
+  const [rescheduleAt, setRescheduleAt] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -38,11 +42,19 @@ export default function MatchdayControlPage() {
     }
   };
 
-  const handlePostpone = async (id: string) => {
-    setBusyId(id);
+  const openPostpone = (m: MatchRecord) => {
+    setActionError(null);
+    setPostponeTarget(m);
+    setPostponeReason("");
+  };
+
+  const confirmPostpone = async () => {
+    if (!postponeTarget || !postponeReason.trim()) return;
+    setBusyId(postponeTarget.id);
     setActionError(null);
     try {
-      await MatchesApi.setStatus(id, "Postponed");
+      await MatchesApi.setStatus(postponeTarget.id, "Postponed", postponeReason.trim());
+      setPostponeTarget(null);
       await reload();
     } catch (err) {
       setActionError(err instanceof ApiError ? err.message : "Could not postpone the match.");
@@ -51,11 +63,20 @@ export default function MatchdayControlPage() {
     }
   };
 
-  const handleReschedule = async (id: string) => {
-    setBusyId(id);
+  const openReschedule = (m: MatchRecord) => {
+    setActionError(null);
+    setRescheduleTarget(m);
+    // Default to the match's current kickoff so the picker starts somewhere sane.
+    setRescheduleAt(`${m.date}T${m.kickoff}`);
+  };
+
+  const confirmReschedule = async () => {
+    if (!rescheduleTarget || !rescheduleAt) return;
+    setBusyId(rescheduleTarget.id);
     setActionError(null);
     try {
-      await MatchesApi.setStatus(id, "Scheduled");
+      await MatchesApi.reschedule(rescheduleTarget.id, new Date(rescheduleAt).toISOString());
+      setRescheduleTarget(null);
       await reload();
     } catch (err) {
       setActionError(err instanceof ApiError ? err.message : "Could not reschedule the match.");
@@ -186,7 +207,7 @@ export default function MatchdayControlPage() {
                       <button
                         type="button"
                         className="btn btn-sm btn-outline-danger"
-                        onClick={() => handlePostpone(m.id)}
+                        onClick={() => openPostpone(m)}
                         disabled={busyId === m.id}
                       >
                         Postpone
@@ -197,7 +218,7 @@ export default function MatchdayControlPage() {
                       <button
                         type="button"
                         className="btn btn-sm btn-outline-primary"
-                        onClick={() => handleReschedule(m.id)}
+                        onClick={() => openReschedule(m)}
                         disabled={busyId === m.id}
                       >
                         Reschedule
@@ -210,6 +231,95 @@ export default function MatchdayControlPage() {
           )}
         </div>
       </section>
+
+      {postponeTarget && (
+        <div
+          style={{ position: "fixed", inset: 0, zIndex: 50, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(15,23,42,.55)", padding: "1rem" }}
+          onClick={() => setPostponeTarget(null)}
+        >
+          <div
+            style={{ width: "100%", maxWidth: 420, borderRadius: "var(--ffms-radius)", background: "var(--ffms-white)", boxShadow: "0 24px 48px rgba(15,23,42,.2)", padding: "1.5rem" }}
+            role="dialog" aria-modal="true" aria-labelledby="postpone-modal-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 id="postpone-modal-title" style={{ margin: "0 0 .4rem", fontSize: "1rem", fontWeight: 700 }}>
+              Postpone {postponeTarget.homeCode} vs {postponeTarget.awayCode}?
+            </h3>
+            <p className="text-muted small" style={{ margin: "0 0 1rem" }}>
+              Scheduled for {postponeTarget.displayTime}. A reason is required so the clubs know what happened.
+            </p>
+            <div className="form-field">
+              <label htmlFor="postpone-reason">Reason</label>
+              <textarea
+                id="postpone-reason"
+                rows={3}
+                className="form-control"
+                value={postponeReason}
+                onChange={(e) => setPostponeReason(e.target.value)}
+                placeholder="e.g. Pitch unplayable after heavy rain"
+                autoFocus
+                required
+              />
+            </div>
+            <div style={{ display: "flex", gap: ".75rem", justifyContent: "flex-end", marginTop: "1rem" }}>
+              <button type="button" className="btn-ffms btn-ffms-outline" onClick={() => setPostponeTarget(null)}>Cancel</button>
+              <button
+                type="button"
+                className="btn-ffms btn-ffms-danger"
+                onClick={confirmPostpone}
+                disabled={!postponeReason.trim() || busyId === postponeTarget.id}
+              >
+                {busyId === postponeTarget.id ? "Postponing…" : "Postpone match"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {rescheduleTarget && (
+        <div
+          style={{ position: "fixed", inset: 0, zIndex: 50, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(15,23,42,.55)", padding: "1rem" }}
+          onClick={() => setRescheduleTarget(null)}
+        >
+          <div
+            style={{ width: "100%", maxWidth: 420, borderRadius: "var(--ffms-radius)", background: "var(--ffms-white)", boxShadow: "0 24px 48px rgba(15,23,42,.2)", padding: "1.5rem" }}
+            role="dialog" aria-modal="true" aria-labelledby="reschedule-modal-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 id="reschedule-modal-title" style={{ margin: "0 0 .4rem", fontSize: "1rem", fontWeight: 700 }}>
+              Reschedule {rescheduleTarget.homeCode} vs {rescheduleTarget.awayCode}
+            </h3>
+            {rescheduleTarget.postponeReason && (
+              <p className="text-muted small" style={{ margin: "0 0 1rem" }}>
+                Postponed: {rescheduleTarget.postponeReason}
+              </p>
+            )}
+            <div className="form-field">
+              <label htmlFor="reschedule-at">New kickoff date &amp; time</label>
+              <input
+                id="reschedule-at"
+                type="datetime-local"
+                className="form-control"
+                value={rescheduleAt}
+                onChange={(e) => setRescheduleAt(e.target.value)}
+                autoFocus
+                required
+              />
+            </div>
+            <div style={{ display: "flex", gap: ".75rem", justifyContent: "flex-end", marginTop: "1rem" }}>
+              <button type="button" className="btn-ffms btn-ffms-outline" onClick={() => setRescheduleTarget(null)}>Cancel</button>
+              <button
+                type="button"
+                className="btn-ffms btn-ffms-green"
+                onClick={confirmReschedule}
+                disabled={!rescheduleAt || busyId === rescheduleTarget.id}
+              >
+                {busyId === rescheduleTarget.id ? "Saving…" : "Confirm new kickoff"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </StaffShell>
   );
 }

@@ -24,6 +24,7 @@ export interface BackendMatchResponse {
   status: BackendMatchStatus;
   homeScore: number | null;
   awayScore: number | null;
+  postponeReason: string | null;
   events: BackendMatchEventResponse[];
 }
 
@@ -65,8 +66,13 @@ export const MatchesApi = {
     return apiFetch<BackendMatchResponse>(`/api/matches/${id}/result`, { method: "PATCH", body: input });
   },
 
-  /** Sets Scheduled, Postponed or Cancelled. Played can only be set via recordResult. */
-  async setStatus(id: string, status: Exclude<BackendMatchStatus, "Played">): Promise<BackendMatchResponse> {
-    return apiFetch<BackendMatchResponse>(`/api/matches/${id}/status`, { method: "PATCH", body: { status } });
+  /** Sets Scheduled, Postponed or Cancelled. Played can only be set via recordResult. Reason is required for Postponed. */
+  async setStatus(id: string, status: Exclude<BackendMatchStatus, "Played">, reason?: string): Promise<BackendMatchResponse> {
+    return apiFetch<BackendMatchResponse>(`/api/matches/${id}/status`, { method: "PATCH", body: { status, reason } });
+  },
+
+  /** Moves a match to a new kickoff time and marks it Scheduled again - the "when" step after a postpone. */
+  async reschedule(id: string, kickoffAt: string): Promise<BackendMatchResponse> {
+    return apiFetch<BackendMatchResponse>(`/api/matches/${id}/reschedule`, { method: "PATCH", body: { kickoffAt } });
   },
 };

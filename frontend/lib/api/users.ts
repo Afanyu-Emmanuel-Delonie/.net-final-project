@@ -37,4 +37,8 @@ export const UsersApi = {
   async setActive(id: string, isActive: boolean): Promise<void> {
     return apiFetch<void>(`/api/users/${id}/active`, { method: "PATCH", body: { isActive } });
   },
+
+  async delete(id: string): Promise<void> {
+    return apiFetch<void>(`/api/users/${id}`, { method: "DELETE" });
+  },
 };

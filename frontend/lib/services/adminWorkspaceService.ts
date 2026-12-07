@@ -1,10 +1,11 @@
-import { AdminWorkspace, AdminUser, AdminTransferRow } from "@/types";
+import { AdminWorkspace, AdminUser, AdminTransferRow, SuspendedPlayer } from "@/types";
 import { RegistrationsApi } from "@/lib/api/registrations";
 import { TransfersApi } from "@/lib/api/transfers";
 import { LicensesApi } from "@/lib/api/licenses";
 import { WindowsApi } from "@/lib/api/windows";
 import { ClubsApi } from "@/lib/api/clubs";
 import { UsersApi, UserResponse } from "@/lib/api/users";
+import { PlayersApi } from "@/lib/api/players";
 
 const ROLE_LABELS: Record<string, string> = {
   Admin: "Federation admin",
@@ -33,16 +34,25 @@ function toAdminUser(u: UserResponse, clubNameById: Map<string, string>): AdminU
 
 export const AdminWorkspaceService = {
   async getWorkspace(): Promise<AdminWorkspace> {
-    const [registrations, transfersRaw, licenses, windows, clubs, users] = await Promise.all([
+    const [registrations, transfersRaw, licenses, windows, clubs, users, players] = await Promise.all([
       RegistrationsApi.listForApprovals(),
       TransfersApi.list(),
       LicensesApi.list(),
       WindowsApi.list(),
       ClubsApi.list(),
       UsersApi.list(),
+      PlayersApi.listRaw(),
     ]);
 
     const clubNameById = new Map(clubs.map((c) => [c.id, c.name]));
+
+    const suspendedPlayers: SuspendedPlayer[] = players
+      .filter((p) => p.status === "Suspended")
+      .map((p) => ({
+        id: p.id,
+        name: `${p.firstName} ${p.lastName}`,
+        club: p.clubId ? clubNameById.get(p.clubId) ?? null : null,
+      }));
 
     const pendingRegistrations = registrations.filter((r) => r.status === "Pending");
     const pendingTransfersRaw = transfersRaw.filter((t) => t.status === "Pending");
@@ -77,6 +87,7 @@ export const AdminWorkspaceService = {
       licenses,
       windows,
       users: users.map((u) => toAdminUser(u, clubNameById)),
+      suspendedPlayers,
     };
   },
 };

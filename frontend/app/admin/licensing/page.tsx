@@ -47,6 +47,8 @@ export default function LicensingPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<{ id: string; club: string } | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+  const [fineTarget, setFineTarget] = useState<{ id: string; club: string } | null>(null);
+  const [fineAmount, setFineAmount] = useState(500000);
 
   useEffect(() => {
     (async () => {
@@ -70,11 +72,20 @@ export default function LicensingPage() {
     }
   };
 
-  const handleGrantWithFine = async (id: string) => {
+  const openFineModal = (id: string, club: string) => {
+    setFineTarget({ id, club });
+    setFineAmount(500000);
+  };
+
+  const closeFineModal = () => setFineTarget(null);
+
+  const confirmFine = async () => {
+    if (!fineTarget || fineAmount <= 0) return;
     setActionError(null);
     try {
-      const updated = await LicensesApi.decide(id, "Licensed with fine", 500000);
-      setLicenses((prev) => prev.map((c) => (c.id === id ? updated : c)));
+      const updated = await LicensesApi.decide(fineTarget.id, "Licensed with fine", fineAmount);
+      setLicenses((prev) => prev.map((c) => (c.id === fineTarget.id ? updated : c)));
+      closeFineModal();
     } catch (err) {
       setActionError(err instanceof ApiError ? err.message : "Could not grant the license with a fine.");
     }
@@ -213,7 +224,7 @@ export default function LicensingPage() {
                         <button
                           type="button"
                           className="inline-flex w-8 h-8 items-center justify-center rounded-full border border-amber-300 text-amber-500 transition-colors hover:border-amber-500 hover:bg-amber-500 hover:text-white"
-                          onClick={() => handleGrantWithFine(lic.id)}
+                          onClick={() => openFineModal(lic.id, lic.club)}
                           title="License with fine"
                           aria-label="License with fine"
                         >
@@ -243,6 +254,58 @@ export default function LicensingPage() {
           </tbody>
         </table>
       </section>
+
+      {fineTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          onClick={closeFineModal}
+        >
+          <div
+            className="w-full max-w-sm rounded-xl bg-white p-6 shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="fine-modal-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 id="fine-modal-title" className="mb-1 text-base font-semibold text-slate-800">
+              License {fineTarget.club} with a fine
+            </h3>
+            <p className="mb-3 text-sm text-slate-500">
+              Set the fine amount for this season&apos;s license. The club will be notified by email.
+            </p>
+            <label htmlFor="fineAmount" className="mb-1 block text-xs font-medium text-slate-700">
+              Fine amount (RWF)
+            </label>
+            <input
+              id="fineAmount"
+              type="number"
+              min={1}
+              step={1000}
+              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-400"
+              value={fineAmount}
+              onChange={(e) => setFineAmount(Number(e.target.value))}
+              autoFocus
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50"
+                onClick={closeFineModal}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="rounded-md bg-amber-500 px-3 py-1.5 text-sm font-semibold text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-40"
+                disabled={fineAmount <= 0}
+                onClick={confirmFine}
+              >
+                License with fine
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {rejectTarget && (
         <div

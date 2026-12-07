@@ -19,6 +19,15 @@ export interface BackendPlayerResponse {
   createdAt: string;
 }
 
+export interface TransferSearchResult {
+  id: string;
+  firstName: string;
+  lastName: string;
+  position: BackendPlayerPosition;
+  clubId: string;
+  clubName: string;
+}
+
 function isUnder21(dateOfBirth: string): boolean {
   const dob = new Date(dateOfBirth);
   const age = (Date.now() - dob.getTime()) / (1000 * 60 * 60 * 24 * 365.25);
@@ -81,5 +90,15 @@ export const PlayersApi = {
 
   async listRaw(): Promise<BackendPlayerResponse[]> {
     return apiFetch<BackendPlayerResponse[]>("/api/players");
+  },
+
+  /** Players at other clubs matching `q`, for a Club user picking a transfer target by name. */
+  async search(q: string): Promise<TransferSearchResult[]> {
+    return apiFetch<TransferSearchResult[]>(`/api/players/search?q=${encodeURIComponent(q)}`);
+  },
+
+  /** Admin-only override, e.g. lifting a disciplinary suspension set automatically on a red/3rd-yellow card. */
+  async setStatus(id: string, status: BackendPlayerStatus): Promise<BackendPlayerResponse> {
+    return apiFetch<BackendPlayerResponse>(`/api/players/${id}/status`, { method: "PATCH", body: { status } });
   },
 };

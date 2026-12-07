@@ -12,12 +12,14 @@ namespace backend.Controllers;
 
 /// <summary>
 /// Transfers - a receiving club (ToClub) requests to sign a player currently registered to
-/// another club (FromClub). Same decision-workflow shape as RegistrationsController: the
-/// receiving club submits, Admin decides, and on approval the player's Club changes hands.
+/// another club (FromClub), either the club itself or Staff submitting on its behalf. Same
+/// decision-workflow shape as RegistrationsController: a request is submitted, Admin decides,
+/// and on approval the player's Club changes hands. Class-level roles gate List/Get; each
+/// action below narrows further via its own [Authorize] (combined with AND, not overridden).
 /// </summary>
 [ApiController]
 [Route("api/transfers")]
-[Authorize(Roles = $"{Roles.Admin},{Roles.Club}")]
+[Authorize(Roles = $"{Roles.Admin},{Roles.Club},{Roles.Staff}")]
 public class TransfersController : ControllerBase
 {
     private readonly ApplicationDbContext _db;
@@ -50,16 +52,38 @@ public class TransfersController : ControllerBase
         return Ok(ToResponse(transfer));
     }
 
-    /// <summary>Submits a request to sign a player currently registered to another club.</summary>
+    /// <summary>
+    /// Submits a request to sign a player currently registered to another club. A Club user
+    /// submits for its own club; a Staff user (operations, submitting on a club's behalf) must
+    /// supply ToClubId instead.
+    /// </summary>
     [HttpPost]
-    [Authorize(Roles = Roles.Club)]
+    [Authorize(Roles = $"{Roles.Club},{Roles.Staff}")]
     public async Task<ActionResult<TransferResponse>> Submit(SubmitTransferRequest request, CancellationToken ct)
     {
-        var toClubId = _currentUser.ClubId;
         var userId = _currentUser.UserId;
-        if (toClubId is null || userId is null)
+        if (userId is null) return Unauthorized();
+
+        Guid toClubId;
+        if (_currentUser.Role == Roles.Staff)
         {
-            return BadRequest(new { message = "This account has no club scope." });
+            if (request.ToClubId is null)
+            {
+                return BadRequest(new { message = "ToClubId is required when submitting on a club's behalf." });
+            }
+            if (!await _db.Clubs.AnyAsync(c => c.Id == request.ToClubId, ct))
+            {
+                return BadRequest(new { message = "Unknown club." });
+            }
+            toClubId = request.ToClubId.Value;
+        }
+        else
+        {
+            if (_currentUser.ClubId is null)
+            {
+                return BadRequest(new { message = "This account has no club scope." });
+            }
+            toClubId = _currentUser.ClubId.Value;
         }
 
         if (request.ContractEndDate <= request.ContractStartDate)
@@ -85,7 +109,7 @@ public class TransfersController : ControllerBase
         }
         if (player.ClubId == toClubId)
         {
-            return BadRequest(new { message = "This player is already registered to your club." });
+            return BadRequest(new { message = "This player is already registered to that club." });
         }
 
         var alreadyPending = await _db.Transfers.AnyAsync(t => t.PlayerId == player.Id && t.Status == TransferStatus.Pending, ct);
@@ -98,7 +122,7 @@ public class TransfersController : ControllerBase
         {
             PlayerId = player.Id,
             FromClubId = player.ClubId.Value,
-            ToClubId = toClubId.Value,
+            ToClubId = toClubId,
             RegistrationWindowId = window.Id,
             ContractStartDate = request.ContractStartDate,
             ContractEndDate = request.ContractEndDate,

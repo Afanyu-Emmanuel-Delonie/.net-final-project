@@ -118,6 +118,12 @@ export interface AdminTransferRow {
   status: "Pending" | "Approved" | "Rejected";
 }
 
+export interface SuspendedPlayer {
+  id: string;
+  name: string;
+  club: string | null;
+}
+
 export interface AdminWorkspace {
   summary: AdminSummary;
   registrations: PlayerRegistration[];
@@ -125,6 +131,7 @@ export interface AdminWorkspace {
   licenses: ClubLicense[];
   windows: RegistrationWindow[];
   users: AdminUser[];
+  suspendedPlayers: SuspendedPlayer[];
 }
 
 export interface MatchRecord {

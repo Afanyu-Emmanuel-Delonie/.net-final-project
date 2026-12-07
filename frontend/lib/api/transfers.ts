@@ -28,6 +28,8 @@ export interface SubmitTransferInput {
   contractStartDate: string;
   contractEndDate: string;
   transferFeeRwf?: number;
+  /** Required when a Staff user submits on a club's behalf; ignored for a Club user. */
+  toClubId?: string;
 }
 
 export interface TransferApprovalRow {

@@ -19,6 +19,7 @@ const EMPTY_WORKSPACE: AdminWorkspace = {
   licenses: [],
   windows: [],
   users: [],
+  suspendedPlayers: [],
 };
 
 export function useAdminWorkspace() {

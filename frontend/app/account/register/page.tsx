@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { AuthVisual } from "@/components/AuthVisual";
 import { CLUB_NAMES } from "@/lib/brand";
+import { PasswordInput } from "@/components/PasswordInput";
 
 export default function RegisterPage() {
   const [name, setName] = useState("");
@@ -117,9 +118,8 @@ export default function RegisterPage() {
 
               <div className="form-field">
                 <label htmlFor="reg-pass">Password</label>
-                <input
+                <PasswordInput
                   id="reg-pass"
-                  type="password"
                   autoComplete="new-password"
                   placeholder="At least 8 characters"
                   value={password}
@@ -131,9 +131,8 @@ export default function RegisterPage() {
 
               <div className="form-field">
                 <label htmlFor="reg-pass2">Confirm password</label>
-                <input
+                <PasswordInput
                   id="reg-pass2"
-                  type="password"
                   autoComplete="new-password"
                   placeholder="Re-enter your password"
                   value={passwordConfirm}

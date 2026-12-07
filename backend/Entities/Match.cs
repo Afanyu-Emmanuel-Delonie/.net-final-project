@@ -28,4 +28,5 @@ public class Match
     public MatchStatus Status { get; set; } = MatchStatus.Scheduled;
     public int? HomeScore { get; set; }
     public int? AwayScore { get; set; }
+    public string? PostponeReason { get; set; }
 }

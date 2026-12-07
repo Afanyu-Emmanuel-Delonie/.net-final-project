@@ -6,16 +6,25 @@ import { StaffShell } from "@/components/staff/StaffShell";
 import { RefereeNavigation } from "@/components/staff/RefereeNavigation";
 import { useRefereeWorkspace } from "@/lib/hooks/useRefereeWorkspace";
 import { MatchesApi, BackendMatchResponse } from "@/lib/api/matches";
-import { RefereeAssignmentsApi } from "@/lib/api/refereeAssignments";
+import { RefereeAssignmentsApi, MatchOfficialRole } from "@/lib/api/refereeAssignments";
 import { ClubsApi, ClubProfile } from "@/lib/api/clubs";
 import { ApiError } from "@/lib/api/client";
 import { IconArrowLeft } from "@/components/staff/icons";
+
+const OFFICIAL_ROLES: MatchOfficialRole[] = ["Main", "AssistantOne", "AssistantTwo", "Fourth"];
+const ROLE_LABELS: Record<MatchOfficialRole, string> = {
+  Main: "Main referee",
+  AssistantOne: "Assistant referee 1",
+  AssistantTwo: "Assistant referee 2",
+  Fourth: "Fourth official",
+};
 
 export default function RefereeDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: refereeId } = use(params);
   const { workspace, loading, error, reload } = useRefereeWorkspace();
 
   const [assignModal, setAssignModal] = useState(false);
+  const [role, setRole] = useState<MatchOfficialRole>("Main");
   const [options, setOptions] = useState<{ match: BackendMatchResponse; label: string }[]>([]);
   const [selectedMatchId, setSelectedMatchId] = useState("");
   const [saving, setSaving] = useState(false);
@@ -28,23 +37,22 @@ export default function RefereeDetailPage({ params }: { params: Promise<{ id: st
       const codeByClubId = new Map((clubs as ClubProfile[]).map((c) => [c.id, c.code]));
       const nameFor = (clubId: string, fallback: string) => codeByClubId.get(clubId) ?? fallback;
 
-      const unassigned = await Promise.all(
+      const candidates = await Promise.all(
         matches
           .filter((m) => m.status === "Scheduled")
           .map(async (m) => ({ m, assignments: await RefereeAssignmentsApi.list(m.id) })),
       );
 
+      const open = candidates.filter(({ assignments }) => !assignments.some((a) => a.role === role));
       setOptions(
-        unassigned
-          .filter(({ assignments }) => !assignments.some((a) => a.role === "Main"))
-          .map(({ m }) => ({
-            match: m,
-            label: `${nameFor(m.homeClubId, m.homeClubName)} vs ${nameFor(m.awayClubId, m.awayClubName)} · ${new Date(m.kickoffAt).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false })}`,
-          })),
+        open.map(({ m }) => ({
+          match: m,
+          label: `${nameFor(m.homeClubId, m.homeClubName)} vs ${nameFor(m.awayClubId, m.awayClubName)} · ${new Date(m.kickoffAt).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false })}`,
+        })),
       );
-      setSelectedMatchId((prev) => prev || unassigned.find(({ assignments }) => !assignments.some((a) => a.role === "Main"))?.m.id || "");
+      setSelectedMatchId(open[0]?.m.id ?? "");
     })();
-  }, [assignModal, workspace.seasonId]);
+  }, [assignModal, workspace.seasonId, role]);
 
   if (loading || error) {
     return (
@@ -73,7 +81,7 @@ export default function RefereeDetailPage({ params }: { params: Promise<{ id: st
     setSaving(true);
     setModalError(null);
     try {
-      await RefereeAssignmentsApi.create(selectedMatchId, { refereeId, role: "Main" });
+      await RefereeAssignmentsApi.create(selectedMatchId, { refereeId, role });
       setAssignModal(false);
       await reload();
     } catch (err) {
@@ -81,6 +89,12 @@ export default function RefereeDetailPage({ params }: { params: Promise<{ id: st
     } finally {
       setSaving(false);
     }
+  };
+
+  const openAssignModal = () => {
+    setRole("Main");
+    setModalError(null);
+    setAssignModal(true);
   };
 
   return (
@@ -124,7 +138,7 @@ export default function RefereeDetailPage({ params }: { params: Promise<{ id: st
           <button
             type="button"
             className="btn-ffms btn-ffms-green btn-ffms-sm"
-            onClick={() => setAssignModal(true)}
+            onClick={openAssignModal}
             disabled={referee.status !== "Active"}
           >
             Assign to a match
@@ -203,11 +217,24 @@ export default function RefereeDetailPage({ params }: { params: Promise<{ id: st
               </div>
               <div className="modal-body">
                 {modalError && <div className="alert alert-danger">{modalError}</div>}
+                <label className="form-label" htmlFor="role-select">
+                  Officiating role
+                </label>
+                <select
+                  id="role-select"
+                  className="form-select mb-3"
+                  value={role}
+                  onChange={(e) => setRole(e.target.value as MatchOfficialRole)}
+                >
+                  {OFFICIAL_ROLES.map((r) => (
+                    <option key={r} value={r}>{ROLE_LABELS[r]}</option>
+                  ))}
+                </select>
                 <label className="form-label" htmlFor="match-select">
                   Select available fixture
                 </label>
                 {options.length === 0 ? (
-                  <p className="text-muted small mb-0">No unassigned scheduled fixtures right now.</p>
+                  <p className="text-muted small mb-0">No fixtures with an open {ROLE_LABELS[role].toLowerCase()} slot right now.</p>
                 ) : (
                   <select
                     id="match-select"

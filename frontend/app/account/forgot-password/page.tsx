@@ -3,6 +3,8 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { AuthVisual } from "@/components/AuthVisual";
+import { PasswordInput } from "@/components/PasswordInput";
+import { apiFetch, ApiError } from "@/lib/api/client";
 
 type Step = "email" | "otp" | "password" | "done";
 
@@ -20,10 +22,10 @@ export default function ForgotPasswordPage() {
     setError("");
     setLoading(true);
     try {
-      await fetch("/api/auth/forgot-password", {
+      await apiFetch("/api/auth/forgot-password", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: { email },
+        auth: false,
       });
       // Always advance — backend never reveals whether email exists
       setStep("otp");
@@ -46,17 +48,14 @@ export default function ForgotPasswordPage() {
     setError("");
     setLoading(true);
     try {
-      const res = await fetch("/api/auth/reset-password", {
+      await apiFetch("/api/auth/reset-password", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, code: otp, newPassword: password }),
+        body: { email, code: otp, newPassword: password },
+        auth: false,
       });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        setError(data.message ?? "Something went wrong.");
-        return;
-      }
       setStep("done");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Something went wrong.");
     } finally {
       setLoading(false);
     }
@@ -122,9 +121,8 @@ export default function ForgotPasswordPage() {
               <form onSubmit={handlePasswordSubmit}>
                 <div className="form-field">
                   <label htmlFor="reset-password">New password</label>
-                  <input
+                  <PasswordInput
                     id="reset-password"
-                    type="password"
                     autoComplete="new-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -133,9 +131,8 @@ export default function ForgotPasswordPage() {
                 </div>
                 <div className="form-field">
                   <label htmlFor="reset-confirm">Confirm password</label>
-                  <input
+                  <PasswordInput
                     id="reset-confirm"
-                    type="password"
                     autoComplete="new-password"
                     value={confirm}
                     onChange={(e) => setConfirm(e.target.value)}

@@ -10,10 +10,27 @@ import {
   LicenseDonut,
   ApprovalsTrend,
 } from "@/components/staff/DashboardCharts";
+import { PlayersApi } from "@/lib/api/players";
+import { ApiError } from "@/lib/api/client";
 
 export default function AdminDashboardPage() {
-  const { workspace: w, loading, error } = useAdminWorkspace();
+  const { workspace: w, loading, error, reload } = useAdminWorkspace();
   const s = w.summary;
+  const [liftingId, setLiftingId] = React.useState<string | null>(null);
+  const [liftError, setLiftError] = React.useState<string | null>(null);
+
+  const handleLiftSuspension = async (id: string) => {
+    setLiftingId(id);
+    setLiftError(null);
+    try {
+      await PlayersApi.setStatus(id, "Active");
+      await reload();
+    } catch (err) {
+      setLiftError(err instanceof ApiError ? err.message : "Could not lift this suspension.");
+    } finally {
+      setLiftingId(null);
+    }
+  };
 
   if (loading || error) {
     return (
@@ -174,7 +191,7 @@ export default function AdminDashboardPage() {
         </section>
 
         <div className="col-xl-4">
-          <article className="staff-card">
+          <article className="staff-card mb-4">
             <div className="staff-card__header">
               <h3>Recent users</h3>
               <Link className="section__link" href="/admin/users">View all</Link>
@@ -193,6 +210,37 @@ export default function AdminDashboardPage() {
                   </li>
                 ))}
               </ul>
+            </div>
+          </article>
+
+          <article className="staff-card">
+            <div className="staff-card__header">
+              <h3>Suspended players</h3>
+            </div>
+            <div className="staff-card__body">
+              {liftError && <div className="alert alert-danger py-2 small">{liftError}</div>}
+              {w.suspendedPlayers.length === 0 ? (
+                <p className="text-muted small mb-0">No players currently suspended.</p>
+              ) : (
+                <ul className="staff-list">
+                  {w.suspendedPlayers.map((p) => (
+                    <li key={p.id} className="staff-list__item">
+                      <div>
+                        <strong>{p.name}</strong>
+                        <small>{p.club ?? "No club"}</small>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-success"
+                        onClick={() => handleLiftSuspension(p.id)}
+                        disabled={liftingId === p.id}
+                      >
+                        {liftingId === p.id ? "Lifting…" : "Lift suspension"}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </article>
         </div>
