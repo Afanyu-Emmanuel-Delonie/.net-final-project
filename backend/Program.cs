@@ -174,6 +174,11 @@ var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
 {
+    // Apply any pending EF Core migrations so a fresh hosted database (e.g. MonsterASP)
+    // gets its schema on first start, and later deploys pick up new migrations automatically.
+    var migrationDb = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    await migrationDb.Database.MigrateAsync();
+
     await DataSeeder.SeedAsync(scope.ServiceProvider);
     await DemoDataSeeder.SeedAsync(scope.ServiceProvider);
 }
