@@ -78,10 +78,9 @@ async function snapshotFetch<T>(path: string, token: string): Promise<T> {
 
 export const LeagueSnapshotService = {
   async getCurrent(): Promise<LeagueSnapshot> {
-    const token = await getSnapshotToken();
-    if (!token) return EMPTY_SNAPSHOT;
-
-    try {
+       try {
+      const token = await getSnapshotToken();
+      if (!token) return EMPTY_SNAPSHOT;
       const seasons = await snapshotFetch<BackendSeason[]>("/api/seasons", token);
       const season = seasons.find((s) => s.isActive) ?? seasons[0];
       if (!season) return EMPTY_SNAPSHOT;
