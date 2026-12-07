@@ -1,40 +1,29 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { StaffShell } from "@/components/staff/StaffShell";
 import { AdminNavigation } from "@/components/staff/AdminNavigation";
-import { demoAdminWorkspace } from "@/lib/services/adminWorkspaceService";
+import { WindowsApi } from "@/lib/api/windows";
+import { ApiError } from "@/lib/api/client";
 import { RegistrationWindow } from "@/types";
-import { IconCalendar } from "@/components/staff/icons";
 
-const MONTHS: Record<string, number> = {
-  Jan: 0,
-  Feb: 1,
-  Mar: 2,
-  Apr: 3,
-  May: 4,
-  Jun: 5,
-  Jul: 6,
-  Aug: 7,
-  Sep: 8,
-  Oct: 9,
-  Nov: 10,
-  Dec: 11,
-};
+function StatusPill({ status }: { status: string }) {
+  const isOpen = status === "Open";
+  return (
+    <span className={`staff-status ${isOpen ? "staff-status--approved" : "staff-status--neutral"}`}>
+      {status}
+    </span>
+  );
+}
 
-function parseDate(value: string): Date | null {
-  const parts = value.trim().split(/\s+/);
-  if (parts.length !== 3) return null;
-  const [day, mon, year] = parts;
-  const month = MONTHS[mon];
-  if (month === undefined) return null;
-  const date = new Date(Number(year), month, Number(day));
-  return Number.isNaN(date.getTime()) ? null : date;
+function parseIso(val: string): Date | null {
+  const d = new Date(val);
+  return isNaN(d.getTime()) ? null : d;
 }
 
 function windowProgress(win: RegistrationWindow): number | null {
-  const opens = parseDate(win.opens);
-  const closes = parseDate(win.closes);
+  const opens = parseIso(win.opens);
+  const closes = parseIso(win.closes);
   if (!opens || !closes) return null;
   const total = closes.getTime() - opens.getTime();
   if (total <= 0) return null;
@@ -42,165 +31,178 @@ function windowProgress(win: RegistrationWindow): number | null {
   return Math.min(100, Math.max(0, (elapsed / total) * 100));
 }
 
-function WindowCard({ win, onToggle }: { win: RegistrationWindow; onToggle: (id: string) => void }) {
-  const isOpen = win.status === "Open";
-  const progress = isOpen ? windowProgress(win) : null;
-
-  return (
-    <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex-1">
-        <div className="flex items-center gap-1.5">
-          <h4 className="text-[11px] font-semibold text-slate-800">{win.category}</h4>
-          <span
-            className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
-              isOpen ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"
-            }`}
-          >
-            <span className="h-1 w-1 rounded-full bg-current" />
-            {win.status}
-          </span>
-        </div>
-        <div className="mt-1 flex items-center gap-1 text-[11px] text-slate-500">
-          <IconCalendar size={11} />
-          <span>
-            {win.opens} <span className="text-slate-300">&rarr;</span> {win.closes}
-          </span>
-        </div>
-        {progress !== null && (
-          <div className="mt-2 h-1 w-full max-w-xs overflow-hidden rounded-full bg-slate-100">
-            <div className="h-full rounded-full bg-emerald-500" style={{ width: `${progress}%` }} />
-          </div>
-        )}
-      </div>
-      <button
-        type="button"
-        onClick={() => onToggle(win.id)}
-        className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-          isOpen
-            ? "border border-red-300 text-red-600 hover:border-red-500 hover:bg-red-500 hover:text-white"
-            : "border border-emerald-300 text-emerald-600 hover:border-emerald-500 hover:bg-emerald-500 hover:text-white"
-        }`}
-      >
-        {isOpen ? "Close window" : "Re-open window"}
-      </button>
-    </div>
-  );
+function fmt(val: string): string {
+  const d = parseIso(val);
+  if (!d) return val;
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
 export default function WindowsPage() {
-  const [windows, setWindows] = useState<RegistrationWindow[]>(demoAdminWorkspace.windows);
+  const [windows, setWindows] = useState<RegistrationWindow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [newCategory, setNewCategory] = useState("");
   const [newOpens, setNewOpens] = useState("");
   const [newCloses, setNewCloses] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
-  const toggleStatus = (id: string) => {
-    setWindows((prev) =>
-      prev.map((w) =>
-        w.id === id ? { ...w, status: w.status === "Open" ? "Closed" : "Open" } : w
-      )
-    );
-  };
+  useEffect(() => {
+    (async () => {
+      try {
+        setWindows(await WindowsApi.list());
+      } catch (err) {
+        setError(err instanceof ApiError ? err.message : "Could not load registration windows.");
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
 
-  const handleAddWindow = (e: React.FormEvent) => {
+  const handleAddWindow = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCategory || !newOpens || !newCloses) return;
-    const newWin: RegistrationWindow = {
-      id: `w-${Date.now()}`,
-      category: newCategory,
-      opens: newOpens,
-      closes: newCloses,
-      status: "Open",
-    };
-    setWindows((prev) => [...prev, newWin]);
-    setNewCategory("");
-    setNewOpens("");
-    setNewCloses("");
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const created = await WindowsApi.create({
+        name: newCategory,
+        opensAt: new Date(newOpens).toISOString(),
+        closesAt: new Date(newCloses).toISOString(),
+      });
+      setWindows((prev) => [created, ...prev]);
+      setNewCategory("");
+      setNewOpens("");
+      setNewCloses("");
+    } catch (err) {
+      setSaveError(err instanceof ApiError ? err.message : "Could not create the window.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <StaffShell
+      requiredRoles={["Admin"]}
       pageTitle="Registration windows"
       eyebrow="FFMS federation admin"
       roleLabel="Federation admin"
-      userName="Jean Claude Niyonzima"
-      userRole="Federation admin"
-      userInitials="JN"
       navigation={<AdminNavigation />}
     >
-      <div className="mb-5">
-        <h2 className="text-base font-semibold text-slate-800">Registration windows</h2>
-        <p className="mt-1 max-w-2xl text-xs text-slate-500">
-          Control when clubs may register new players and submit transfers.
-        </p>
+      <div className="staff-page-header">
+        <div>
+          <h2>Registration windows</h2>
+          <p>Control when clubs may register new players and submit transfers.</p>
+        </div>
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-3">
-        <div className="space-y-2 lg:col-span-2">
-          {windows.map((win) => (
-            <WindowCard key={win.id} win={win} onToggle={toggleStatus} />
-          ))}
+      <div className="row g-4 align-items-start">
+        {/* Windows table */}
+        <div className="col-lg-8">
+          <section className="staff-card">
+            <div className="staff-card__header">
+              <h3>Active &amp; upcoming windows</h3>
+            </div>
+            <div className="staff-table-wrap">
+              <table className="table staff-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Opens</th>
+                    <th scope="col">Closes</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Progress</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {loading && (
+                    <tr>
+                      <td colSpan={5} className="text-center text-muted py-4">Loading windows…</td>
+                    </tr>
+                  )}
+                  {!loading && error && (
+                    <tr>
+                      <td colSpan={5} className="text-center text-danger py-4">{error}</td>
+                    </tr>
+                  )}
+                  {!loading && !error && windows.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="text-center text-muted py-4">No registration windows yet.</td>
+                    </tr>
+                  )}
+                  {!loading && !error && windows.map((win) => {
+                    const progress = win.status === "Open" ? windowProgress(win) : null;
+                    return (
+                      <tr key={win.id}>
+                        <th scope="row">{win.category}</th>
+                        <td>{fmt(win.opens)}</td>
+                        <td>{fmt(win.closes)}</td>
+                        <td><StatusPill status={win.status} /></td>
+                        <td style={{ minWidth: "8rem" }}>
+                          {progress !== null ? (
+                            <div style={{ display: "flex", alignItems: "center", gap: ".5rem" }}>
+                              <div style={{ flex: 1, height: "6px", borderRadius: "999px", background: "var(--ffms-line)", overflow: "hidden" }}>
+                                <div style={{ height: "100%", width: `${progress}%`, borderRadius: "999px", background: "var(--ffms-green)" }} />
+                              </div>
+                              <span className="text-muted small">{Math.round(progress)}%</span>
+                            </div>
+                          ) : (
+                            <span className="text-muted small">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
         </div>
 
-        <div className="lg:sticky lg:top-6 lg:col-span-1">
-          <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
-            <div className="border-b border-slate-100 px-4 py-2">
-              <h3 className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                Create new window
-              </h3>
+        {/* Create form */}
+        <div className="col-lg-4">
+          <section className="staff-card">
+            <div className="staff-card__header">
+              <h3>Create window</h3>
             </div>
-            <form onSubmit={handleAddWindow} className="space-y-3 px-4 py-3">
-              <div>
-                <label htmlFor="category" className="mb-1 block text-xs font-medium text-slate-700">
-                  Category
-                </label>
+            <form onSubmit={handleAddWindow} style={{ padding: "1rem" }}>
+              <div className="form-field">
+                <label htmlFor="win-category">Name</label>
                 <input
-                  id="category"
+                  id="win-category"
                   type="text"
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-400"
                   placeholder="e.g. Mid-season transfer window"
                   value={newCategory}
                   onChange={(e) => setNewCategory(e.target.value)}
                   required
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="opens" className="mb-1 block text-xs font-medium text-slate-700">
-                    Opens on
-                  </label>
-                  <input
-                    id="opens"
-                    type="text"
-                    className="w-full rounded-md border border-slate-300 px-3 py-2 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-400"
-                    placeholder="1 Jan 2027"
-                    value={newOpens}
-                    onChange={(e) => setNewOpens(e.target.value)}
-                    required
-                  />
-                </div>
-                <div>
-                  <label htmlFor="closes" className="mb-1 block text-xs font-medium text-slate-700">
-                    Closes on
-                  </label>
-                  <input
-                    id="closes"
-                    type="text"
-                    className="w-full rounded-md border border-slate-300 px-3 py-2 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-400"
-                    placeholder="31 Jan 2027"
-                    value={newCloses}
-                    onChange={(e) => setNewCloses(e.target.value)}
-                    required
-                  />
-                </div>
+              <div className="form-field">
+                <label htmlFor="win-opens">Opens on</label>
+                <input
+                  id="win-opens"
+                  type="date"
+                  value={newOpens}
+                  onChange={(e) => setNewOpens(e.target.value)}
+                  required
+                />
               </div>
-              <button
-                type="submit"
-                className="w-full rounded-md bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-700"
-              >
-                Save window
+              <div className="form-field">
+                <label htmlFor="win-closes">Closes on</label>
+                <input
+                  id="win-closes"
+                  type="date"
+                  value={newCloses}
+                  onChange={(e) => setNewCloses(e.target.value)}
+                  required
+                />
+              </div>
+              {saveError && <p className="text-danger small mb-2">{saveError}</p>}
+              <button type="submit" className="btn-ffms btn-ffms-green auth-submit" disabled={saving}>
+                {saving ? "Saving…" : "Save window"}
               </button>
             </form>
-          </div>
+          </section>
         </div>
       </div>
     </StaffShell>

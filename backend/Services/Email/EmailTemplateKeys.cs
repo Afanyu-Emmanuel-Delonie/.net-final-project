@@ -15,4 +15,8 @@ public static class EmailTemplateKeys
     public const string RegistrationSubmitted = "registration.submitted";
     public const string RegistrationApproved = "registration.approved";
     public const string RegistrationRejected = "registration.rejected";
+
+    public const string TransferSubmitted = "transfer.submitted";
+    public const string TransferApproved = "transfer.approved";
+    public const string TransferRejected = "transfer.rejected";
 }

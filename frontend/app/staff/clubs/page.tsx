@@ -1,87 +1,64 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { StaffShell } from "@/components/staff/StaffShell";
 import { StaffNavigation } from "@/components/staff/StaffNavigation";
 import { Crest } from "@/components/Crest";
-
-interface ClubItem {
-  code: string;
-  name: string;
-  city: string;
-  stadium: string;
-  status: "Licensed" | "Pending" | "Rejected";
-}
-
-const initialClubs: ClubItem[] = [
-  { code: "APR", name: "APR FC", city: "Kigali", stadium: "Amahoro Stadium", status: "Licensed" },
-  { code: "RAY", name: "Rayon Sports", city: "Nyanza", stadium: "Kigali Pelé Stadium", status: "Licensed" },
-  { code: "POL", name: "Police FC", city: "Kigali", stadium: "Kigali Pelé Stadium", status: "Pending" },
-  { code: "MUK", name: "Mukura VS", city: "Huye", stadium: "Huye Stadium", status: "Licensed" },
-  { code: "MAR", name: "Marines FC", city: "Rubavu", stadium: "Umuganda Stadium", status: "Licensed" },
-  { code: "KIY", name: "Kiyovu SC", city: "Kigali", stadium: "Mumena Stadium", status: "Licensed" },
-  { code: "ETI", name: "Etincelles FC", city: "Rubavu", stadium: "Umuganda Stadium", status: "Pending" },
-  { code: "GIC", name: "Gicumbi FC", city: "Byumba", stadium: "Gicumbi Stadium", status: "Rejected" },
-  { code: "BUG", name: "Bugesera FC", city: "Nyamata", stadium: "Bugesera Stadium", status: "Licensed" },
-  { code: "ASK", name: "AS Kigali", city: "Kigali", stadium: "Kigali Pelé Stadium", status: "Pending" },
-];
+import { ClubsApi, ClubProfile } from "@/lib/api/clubs";
+import { ApiError } from "@/lib/api/client";
 
 export default function StaffClubsPage() {
-  const [clubs, setClubs] = useState<ClubItem[]>(initialClubs);
+  const [clubs, setClubs] = useState<ClubProfile[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [modalOpen, setModalOpen] = useState(false);
-  const [newCode, setNewCode] = useState("");
-  const [newName, setNewName] = useState("");
-  const [newCity, setNewCity] = useState("");
-  const [newStadium, setNewStadium] = useState("");
 
-  const filtered = clubs.filter(
-    (c) =>
-      c.name.toLowerCase().includes(search.toLowerCase()) ||
-      c.city.toLowerCase().includes(search.toLowerCase()) ||
-      c.stadium.toLowerCase().includes(search.toLowerCase())
-  );
+  useEffect(() => {
+    ClubsApi.list()
+      .then(setClubs)
+      .catch((err) => setError(err instanceof ApiError ? err.message : "Could not load clubs."))
+      .finally(() => setLoading(false));
+  }, []);
 
-  const handleAddClub = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newCode || !newName) return;
-    const item: ClubItem = {
-      code: newCode.toUpperCase(),
-      name: newName,
-      city: newCity,
-      stadium: newStadium,
-      status: "Pending",
-    };
-    setClubs((prev) => [...prev, item]);
-    setModalOpen(false);
-    setNewCode("");
-    setNewName("");
-    setNewCity("");
-    setNewStadium("");
-  };
+  const filtered = clubs.filter((c) => {
+    const q = search.toLowerCase();
+    return (
+      c.name.toLowerCase().includes(q) ||
+      (c.city ?? "").toLowerCase().includes(q) ||
+      (c.stadium ?? "").toLowerCase().includes(q)
+    );
+  });
+
+  if (loading || error) {
+    return (
+      <StaffShell requiredRoles={["Staff"]} pageTitle="Clubs" eyebrow="FFMS operations staff" roleLabel="Operations staff" navigation={<StaffNavigation />}>
+        <div className="staff-empty"><strong>{error ?? "Loading clubs…"}</strong></div>
+      </StaffShell>
+    );
+  }
 
   return (
     <StaffShell
+      requiredRoles={["Staff"]}
       pageTitle="Clubs"
       eyebrow="FFMS operations staff"
       roleLabel="Operations staff"
-      userName="Operations Team"
-      userRole="Operations Staff"
-      userInitials="OP"
       navigation={<StaffNavigation />}
     >
       <div className="staff-page-header">
         <div>
           <h2>Clubs</h2>
-          <p>Manage club profiles, contacts, stadiums, and annual licensing status.</p>
+          <p>Directory of every club registered in the league.</p>
         </div>
-        <button
-          className="btn-ffms btn-ffms-green"
-          type="button"
-          onClick={() => setModalOpen(true)}
-        >
-          Add club
-        </button>
+      </div>
+
+      <div className="row g-3 mb-4">
+        <div className="col-6 col-md-3">
+          <div className="staff-card staff-stat">
+            <p className="staff-stat__label">Total clubs</p>
+            <p className="staff-stat__value" style={{ color: "var(--ffms-green)" }}>{clubs.length}</p>
+          </div>
+        </div>
       </div>
 
       <section className="staff-card" aria-labelledby="clubs-table-title">
@@ -89,16 +66,20 @@ export default function StaffClubsPage() {
           <h3 id="clubs-table-title">
             Registered clubs <span className="staff-help">({filtered.length})</span>
           </h3>
-          <div className="d-flex gap-2">
+          <div className="staff-filter-bar__search" style={{ maxWidth: 220 }}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
+            </svg>
             <input
-              className="form-control"
               type="search"
-              placeholder="Search clubs"
+              placeholder="Search clubs…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              aria-label="Search clubs"
             />
           </div>
         </div>
+
         <div className="staff-table-wrap">
           <table className="table staff-table">
             <thead>
@@ -106,128 +87,45 @@ export default function StaffClubsPage() {
                 <th scope="col">Club</th>
                 <th scope="col">City</th>
                 <th scope="col">Stadium</th>
-                <th scope="col">License status</th>
-                <th scope="col">Actions</th>
+                <th scope="col">Founded</th>
               </tr>
             </thead>
             <tbody>
-              {filtered.map((c) => (
-                <tr key={c.code}>
-                  <th scope="row">
-                    <span className="staff-table__club">
-                      <Crest code={c.code} />
-                      {c.name}
-                    </span>
-                  </th>
-                  <td>{c.city}</td>
-                  <td>{c.stadium}</td>
-                  <td>
-                    <span
-                      className={`staff-status ${
-                        c.status === "Licensed"
-                          ? "staff-status--approved"
-                          : c.status === "Pending"
-                          ? "staff-status--pending"
-                          : "staff-status--rejected"
-                      }`}
-                    >
-                      {c.status}
-                    </span>
-                  </td>
-                  <td>
-                    <button type="button" className="btn btn-sm btn-outline-primary">
-                      View details
-                    </button>
+              {filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="staff-empty">
+                    <strong>No clubs found</strong>
+                    Try adjusting your search.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                filtered.map((c) => (
+                  <tr key={c.id}>
+                    <th scope="row">
+                      <span className="staff-table__club">
+                        <Crest code={c.code} />
+                        <span className="staff-table__name">
+                          <span className="staff-table__name-primary">{c.name}</span>
+                          <small style={{ color: "var(--ffms-muted)", fontSize: ".72rem" }}>{c.code}</small>
+                        </span>
+                      </span>
+                    </th>
+                    <td>{c.city ?? "—"}</td>
+                    <td>{c.stadium ?? "—"}</td>
+                    <td>{c.founded ?? "—"}</td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
-      </section>
 
-      {/* Modal */}
-      {modalOpen && (
-        <div
-          className="modal fade show d-block"
-          tabIndex={-1}
-          style={{ backgroundColor: "rgba(0,0,0,0.5)" }}
-        >
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content">
-              <form onSubmit={handleAddClub}>
-                <div className="modal-header">
-                  <h2 className="modal-title fs-5">Add new club</h2>
-                  <button
-                    type="button"
-                    className="btn-close"
-                    onClick={() => setModalOpen(false)}
-                  />
-                </div>
-                <div className="modal-body">
-                  <div className="mb-3">
-                    <label className="form-label">Short code (3 letters)</label>
-                    <input
-                      className="form-control"
-                      type="text"
-                      maxLength={4}
-                      value={newCode}
-                      onChange={(e) => setNewCode(e.target.value)}
-                      placeholder="e.g. VIS"
-                      required
-                    />
-                  </div>
-                  <div className="mb-3">
-                    <label className="form-label">Club name</label>
-                    <input
-                      className="form-control"
-                      type="text"
-                      value={newName}
-                      onChange={(e) => setNewName(e.target.value)}
-                      placeholder="e.g. Vision Generation"
-                      required
-                    />
-                  </div>
-                  <div className="mb-3">
-                    <label className="form-label">City</label>
-                    <input
-                      className="form-control"
-                      type="text"
-                      value={newCity}
-                      onChange={(e) => setNewCity(e.target.value)}
-                      placeholder="e.g. Kigali"
-                      required
-                    />
-                  </div>
-                  <div className="mb-3">
-                    <label className="form-label">Home stadium</label>
-                    <input
-                      className="form-control"
-                      type="text"
-                      value={newStadium}
-                      onChange={(e) => setNewStadium(e.target.value)}
-                      placeholder="e.g. Mumena Stadium"
-                      required
-                    />
-                  </div>
-                </div>
-                <div className="modal-footer">
-                  <button
-                    type="button"
-                    className="btn btn-outline-secondary"
-                    onClick={() => setModalOpen(false)}
-                  >
-                    Cancel
-                  </button>
-                  <button type="submit" className="btn btn-primary">
-                    Create club
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
+        <div className="staff-pagination">
+          <span className="staff-pagination__info">
+            Showing {filtered.length} of {clubs.length} clubs
+          </span>
         </div>
-      )}
+      </section>
     </StaffShell>
   );
 }

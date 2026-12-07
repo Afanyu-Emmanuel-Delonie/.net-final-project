@@ -47,6 +47,34 @@ public class PlayersController : ControllerBase
         return Ok(players.Select(ToResponse));
     }
 
+    /// <summary>
+    /// Searches players registered at other clubs by name, for picking a transfer target -
+    /// only name and current club are exposed. Players with no club are always excluded; for a
+    /// Club user, players already at their own club are excluded too (a Staff caller has no
+    /// club to exclude, so sees every registered player).
+    /// </summary>
+    [HttpGet("search")]
+    [Authorize(Roles = $"{Roles.Club},{Roles.Staff}")]
+    public async Task<ActionResult<List<PlayerTransferSearchResponse>>> Search([FromQuery] string? q, CancellationToken ct)
+    {
+        var clubId = _currentUser.ClubId;
+        IQueryable<Player> query = _db.Players.Where(p => p.ClubId != null && p.ClubId != clubId);
+
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            var term = q.Trim();
+            query = query.Where(p => (p.FirstName + " " + p.LastName).Contains(term));
+        }
+
+        var players = await query
+            .OrderBy(p => p.LastName)
+            .Take(20)
+            .Select(p => new PlayerTransferSearchResponse(p.Id, p.FirstName, p.LastName, p.Position, p.ClubId!.Value, p.Club!.Name))
+            .ToListAsync(ct);
+
+        return Ok(players);
+    }
+
     /// <summary>Gets a single player, subject to the same scoping as List.</summary>
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<PlayerResponse>> Get(Guid id, CancellationToken ct)
@@ -60,6 +88,20 @@ public class PlayersController : ControllerBase
             var ownsIt = player.ClubId == clubId || await _db.PlayerRegistrations.AnyAsync(r => r.PlayerId == id, ct);
             if (!ownsIt) return NotFound();
         }
+
+        return Ok(ToResponse(player));
+    }
+
+    /// <summary>Overrides a player's status - e.g. lifting a disciplinary suspension set automatically by MatchesController.RecordResult.</summary>
+    [HttpPatch("{id:guid}/status")]
+    [Authorize(Roles = Roles.Admin)]
+    public async Task<ActionResult<PlayerResponse>> SetStatus(Guid id, SetPlayerStatusRequest request, CancellationToken ct)
+    {
+        var player = await _db.Players.FirstOrDefaultAsync(p => p.Id == id, ct);
+        if (player is null) return NotFound();
+
+        player.Status = request.Status;
+        await _db.SaveChangesAsync(ct);
 
         return Ok(ToResponse(player));
     }

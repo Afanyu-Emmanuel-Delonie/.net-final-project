@@ -70,7 +70,8 @@ npm run start
 - `/staff/dashboard` — Central operations overview.
 - `/staff/clubs` — Directory of registered clubs.
 - `/staff/players/register` — Player registration intake.
-- `/staff/matches/result` — Match result and in-game events entry (goals, cards, substitutions).
+- `/staff/matches` — Matchday fixture list; pick a match to open its result/events screen.
+- `/staff/matches/[id]` — Match result and in-game events entry (goals, cards, substitutions) for one fixture.
 - `/staff/transfers` — Transfer workflow tracking.
 
 ### 7. Referee Manager (`/referee-manager/...`)

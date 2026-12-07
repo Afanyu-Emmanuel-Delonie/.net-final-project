@@ -49,6 +49,8 @@ body {
 /* Header: solid by default; transparent-over-hero only on pages with a hero (.has-hero) */
 
 .site-header {
+    position: sticky;
+    top: 0;
     z-index: 100;
     background: var(--ffms-white);
     border-bottom: 1px solid var(--ffms-line);
@@ -796,8 +798,8 @@ body {
 
 .st2-divider--rel { color: var(--ffms-red); }
 
-/* responsive: collapse GF/GA on small screens, show shortcode instead of full name */
-@media (max-width: 640px) {
+/* responsive standings: collapse GF/GA and show shortcode below 760px */
+@media (max-width: 760px) {
     .st2-cols,
     .st2-row {
         grid-template-columns: 2rem 1fr 1.8rem 1.8rem 1.8rem 1.8rem 2.2rem 2.6rem;
@@ -813,6 +815,19 @@ body {
     }
 
     .st2-cols__club { padding-left: .3rem; }
+}
+
+.club-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: .55rem;
+}
+
+.club-cell .crest {
+    width: 1.75rem;
+    height: 1.75rem;
+    font-size: .55rem;
+    flex: none;
 }
 
 /* Club crests: circular, each club's own signature color */
@@ -849,6 +864,16 @@ body {
     .auth-visual {
         display: none;
     }
+
+    .auth-form-panel {
+        min-height: 100vh;
+        align-items: flex-start;
+        padding: var(--ffms-space-4) var(--ffms-space-3);
+    }
+
+    .auth-card {
+        max-width: 100%;
+    }
 }
 
 .auth-visual {
@@ -867,11 +892,14 @@ body {
 .auth-visual__photo {
     position: absolute;
     inset: 0;
-    background-image:
-        linear-gradient(180deg, rgba(0, 0, 0, .72) 0%, rgba(0, 0, 0, .4) 45%, rgba(0, 0, 0, .78) 100%),
-        url("/image/hero-amahoro.jpg");
     background-size: cover;
     background-position: center 38%;
+}
+
+.auth-visual__overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(0, 0, 0, .72) 0%, rgba(0, 0, 0, .4) 45%, rgba(0, 0, 0, .78) 100%);
 }
 
 .auth-visual__brand {
@@ -964,6 +992,36 @@ body {
             border-color: var(--ffms-sky-ink);
         }
 
+.password-input-wrap {
+    position: relative;
+    display: flex;
+}
+
+.password-input-wrap input {
+    flex: 1;
+    padding-right: 2.75rem;
+}
+
+.password-input-toggle {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    background: none;
+    border: none;
+    color: var(--ffms-muted);
+    cursor: pointer;
+    transition: color .15s ease;
+}
+
+.password-input-toggle:hover {
+    color: var(--ffms-ink);
+}
+
 .auth-row-split {
     display: flex;
     align-items: center;
@@ -1004,6 +1062,16 @@ body {
     background: rgba(250, 210, 1, .15);
     color: var(--ffms-ink);
     font-size: .82rem;
+}
+
+.btn-link {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--ffms-green);
+    font-size: inherit;
+    cursor: pointer;
+    text-decoration: underline;
 }
 
 .demo-accounts {

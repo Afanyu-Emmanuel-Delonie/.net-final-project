@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { StaffShell } from "@/components/staff/StaffShell";
 import { AdminNavigation } from "@/components/staff/AdminNavigation";
-import { demoAdminWorkspace } from "@/lib/services/adminWorkspaceService";
+import { LicensesApi } from "@/lib/api/licenses";
+import { ApiError } from "@/lib/api/client";
 import { ClubLicense } from "@/types";
 import { IconAlertTriangle, IconCheck, IconX } from "@/components/staff/icons";
 
@@ -40,20 +41,54 @@ function StatusPill({ status }: { status: ClubLicense["status"] }) {
 }
 
 export default function LicensingPage() {
-  const [licenses, setLicenses] = useState<ClubLicense[]>(demoAdminWorkspace.licenses);
+  const [licenses, setLicenses] = useState<ClubLicense[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<{ id: string; club: string } | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+  const [fineTarget, setFineTarget] = useState<{ id: string; club: string } | null>(null);
+  const [fineAmount, setFineAmount] = useState(500000);
 
-  const handleGrant = (id: string) => {
-    setLicenses((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, status: "Licensed", fineRwf: null } : c))
-    );
+  useEffect(() => {
+    (async () => {
+      try {
+        setLicenses(await LicensesApi.list());
+      } catch (err) {
+        setError(err instanceof ApiError ? err.message : "Could not load licenses.");
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  const handleGrant = async (id: string) => {
+    setActionError(null);
+    try {
+      const updated = await LicensesApi.decide(id, "Licensed");
+      setLicenses((prev) => prev.map((c) => (c.id === id ? updated : c)));
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : "Could not grant the license.");
+    }
   };
 
-  const handleGrantWithFine = (id: string) => {
-    setLicenses((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, status: "Licensed with fine", fineRwf: 500000 } : c))
-    );
+  const openFineModal = (id: string, club: string) => {
+    setFineTarget({ id, club });
+    setFineAmount(500000);
+  };
+
+  const closeFineModal = () => setFineTarget(null);
+
+  const confirmFine = async () => {
+    if (!fineTarget || fineAmount <= 0) return;
+    setActionError(null);
+    try {
+      const updated = await LicensesApi.decide(fineTarget.id, "Licensed with fine", fineAmount);
+      setLicenses((prev) => prev.map((c) => (c.id === fineTarget.id ? updated : c)));
+      closeFineModal();
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : "Could not grant the license with a fine.");
+    }
   };
 
   const openRejectModal = (id: string, club: string) => {
@@ -66,24 +101,24 @@ export default function LicensingPage() {
     setRejectReason("");
   };
 
-  const confirmReject = () => {
+  const confirmReject = async () => {
     if (!rejectTarget || !rejectReason.trim()) return;
-    setLicenses((prev) =>
-      prev.map((c) =>
-        c.id === rejectTarget.id ? { ...c, status: "Rejected", rejectionReason: rejectReason.trim() } : c
-      )
-    );
-    closeRejectModal();
+    setActionError(null);
+    try {
+      const updated = await LicensesApi.decide(rejectTarget.id, "Rejected", undefined, rejectReason.trim());
+      setLicenses((prev) => prev.map((c) => (c.id === rejectTarget.id ? updated : c)));
+      closeRejectModal();
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : "Could not reject the application.");
+    }
   };
 
   return (
     <StaffShell
+      requiredRoles={["Admin"]}
       pageTitle="Club licensing"
       eyebrow="FFMS federation admin"
       roleLabel="Federation admin"
-      userName="Jean Claude Niyonzima"
-      userRole="Federation admin"
-      userInitials="JN"
       navigation={<AdminNavigation />}
     >
       <div className="staff-page-header">
@@ -92,6 +127,12 @@ export default function LicensingPage() {
           <p>Review club infrastructure, financial guarantees, and annual league eligibility.</p>
         </div>
       </div>
+
+      {actionError && (
+        <div className="staff-card" style={{ padding: ".75rem 1rem", marginBottom: "1rem", color: "var(--bs-danger)", fontSize: ".875rem" }}>
+          {actionError}
+        </div>
+      )}
 
       <section className="staff-card">
         {/* Instructions */}
@@ -123,7 +164,28 @@ export default function LicensingPage() {
             </tr>
           </thead>
           <tbody>
-            {licenses.map((lic) => {
+            {loading && (
+              <tr>
+                <td colSpan={6} className="bg-white border-y border-slate-200 py-6 px-4 text-center text-slate-400">
+                  Loading licenses…
+                </td>
+              </tr>
+            )}
+            {!loading && error && (
+              <tr>
+                <td colSpan={6} className="bg-white border-y border-slate-200 py-6 px-4 text-center text-red-500">
+                  {error}
+                </td>
+              </tr>
+            )}
+            {!loading && !error && licenses.length === 0 && (
+              <tr>
+                <td colSpan={6} className="bg-white border-y border-slate-200 py-6 px-4 text-center text-slate-400">
+                  No license applications yet.
+                </td>
+              </tr>
+            )}
+            {!loading && !error && licenses.map((lic) => {
               return (
                 <tr key={lic.id} className="border-b border-slate-200">
                   <th scope="row" className="bg-white border-y border-slate-200 py-4 px-4 font-normal text-left">
@@ -162,7 +224,7 @@ export default function LicensingPage() {
                         <button
                           type="button"
                           className="inline-flex w-8 h-8 items-center justify-center rounded-full border border-amber-300 text-amber-500 transition-colors hover:border-amber-500 hover:bg-amber-500 hover:text-white"
-                          onClick={() => handleGrantWithFine(lic.id)}
+                          onClick={() => openFineModal(lic.id, lic.club)}
                           title="License with fine"
                           aria-label="License with fine"
                         >
@@ -192,6 +254,58 @@ export default function LicensingPage() {
           </tbody>
         </table>
       </section>
+
+      {fineTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          onClick={closeFineModal}
+        >
+          <div
+            className="w-full max-w-sm rounded-xl bg-white p-6 shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="fine-modal-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 id="fine-modal-title" className="mb-1 text-base font-semibold text-slate-800">
+              License {fineTarget.club} with a fine
+            </h3>
+            <p className="mb-3 text-sm text-slate-500">
+              Set the fine amount for this season&apos;s license. The club will be notified by email.
+            </p>
+            <label htmlFor="fineAmount" className="mb-1 block text-xs font-medium text-slate-700">
+              Fine amount (RWF)
+            </label>
+            <input
+              id="fineAmount"
+              type="number"
+              min={1}
+              step={1000}
+              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-400"
+              value={fineAmount}
+              onChange={(e) => setFineAmount(Number(e.target.value))}
+              autoFocus
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50"
+                onClick={closeFineModal}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="rounded-md bg-amber-500 px-3 py-1.5 text-sm font-semibold text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-40"
+                disabled={fineAmount <= 0}
+                onClick={confirmFine}
+              >
+                License with fine
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {rejectTarget && (
         <div

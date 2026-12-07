@@ -60,21 +60,6 @@ export interface PlayerRegistration {
   rejectionReason?: string | null;
 }
 
-export interface TransferRequest {
-  id: string;
-  playerName: string;
-  fromClub: string;
-  toClub: string;
-  kind: string;
-  submitted: string;
-  status: "Pending" | "Approved" | "Rejected";
-  releaseAccepted: boolean;
-  clubLoanCount: number;
-  sameClubLoanCount: number;
-  loanMonths: number | null;
-  rejectionReason?: string | null;
-}
-
 export interface ClubLicense {
   id: string;
   club: string;
@@ -124,14 +109,29 @@ export interface AdminSummary {
   totalClubs: number;
 }
 
+export interface AdminTransferRow {
+  id: string;
+  playerName: string;
+  fromClub: string;
+  toClub: string;
+  submitted: string;
+  status: "Pending" | "Approved" | "Rejected";
+}
+
+export interface SuspendedPlayer {
+  id: string;
+  name: string;
+  club: string | null;
+}
+
 export interface AdminWorkspace {
   summary: AdminSummary;
   registrations: PlayerRegistration[];
-  transfers: TransferRequest[];
+  transfers: AdminTransferRow[];
   licenses: ClubLicense[];
   windows: RegistrationWindow[];
-  rules: LeagueRule[];
   users: AdminUser[];
+  suspendedPlayers: SuspendedPlayer[];
 }
 
 export interface MatchRecord {
@@ -144,7 +144,7 @@ export interface MatchRecord {
   date: string | null;
   kickoff: string | null;
   displayTime: string;
-  status: "Scheduled" | "In play" | "Finished" | "Result pending" | "Postponed";
+  status: "Scheduled" | "In play" | "Finished" | "Result pending" | "Postponed" | "Cancelled";
   score: string | null;
   referee: string | null;
   squadHome: boolean;
@@ -188,6 +188,7 @@ export interface DisciplineEntry {
 }
 
 export interface LeagueWorkspace {
+  seasonId: string | null;
   seasonName: string;
   matchdayPlayed: number;
   totalMatchdays: number;
@@ -260,22 +261,17 @@ export interface ClubWorkspace {
   players: PlayerRecord[];
   transfers: ClubTransferRequest[];
   actionItems: ActionItem[];
-  nextOpponentCode: string;
-  nextMatchDate: string;
-  nextMatchKickoff: string;
-  nextMatchStadium: string;
-  squadDeadline: string;
-  leaguePosition: number;
+  nextOpponentCode: string | null;
+  nextMatchDate: string | null;
+  nextMatchKickoff: string | null;
+  nextMatchStadium: string | null;
+  leaguePosition: number | null;
   leaguePositionTotal: number;
   leaguePoints: number;
   matchesPlayed: number;
   formGuide: string;
   recentResults: ResultEntry[];
-  loanPlayersOut: number;
-  loanLimit: number;
-  sameClubLoanName: string;
-  sameClubLoanCount: number;
-  sameClubLoanLimit: number;
+  pendingTransfers: number;
   registrationWindowName: string;
   registrationWindowCloses: string;
 }
@@ -283,27 +279,35 @@ export interface ClubWorkspace {
 export interface RefereeRecord {
   id: string;
   name: string;
-  certification: "FIFA-listed" | "National" | "Regional";
-  status: "Active" | "Unavailable" | "Pending";
+  certification: "Local" | "Regional" | "National";
+  status: "Active" | "Inactive" | "Suspended";
   matchesThisSeason: number;
-  yellowCards: number;
-  redCards: number;
   nextMatchday: string;
   licensedSince: string;
   phone: string;
-  notes: string;
   recentMatches: string[];
 }
 
 export interface AvailabilityRow {
   refereeId: string;
-  cells: ("assigned" | "available" | "unavailable")[];
+  cells: ("assigned" | "available")[];
+}
+
+export interface UpcomingFixtureAssignment {
+  matchId: string;
+  home: string;
+  away: string;
+  displayTime: string;
+  stadium: string;
+  refereeName: string | null;
 }
 
 export interface RefereeManagerWorkspace {
+  seasonId: string | null;
   referees: RefereeRecord[];
   actionItems: ActionItem[];
   availability: AvailabilityRow[];
   matchdayLabels: string[];
-  unassignedMatchLabel: string;
+  unassignedMatchLabel: string | null;
+  nextMatchdayFixtures: UpcomingFixtureAssignment[];
 }

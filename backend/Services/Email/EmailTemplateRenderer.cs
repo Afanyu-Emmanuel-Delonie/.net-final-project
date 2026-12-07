@@ -84,6 +84,28 @@ public class EmailTemplateRenderer : IEmailTemplateRenderer
                 <p>Reason: {S("remarks")}</p>
                 """),
 
+            EmailTemplateKeys.TransferSubmitted => (
+                "Transfer request received",
+                $"""
+                <p>Hi {S("displayName")},</p>
+                <p>Your transfer request for <strong>{S("playerName")}</strong> (from {S("fromClubName")}) has been received and is pending review.</p>
+                """),
+
+            EmailTemplateKeys.TransferApproved => (
+                "Transfer approved",
+                $"""
+                <p>Hi {S("displayName")},</p>
+                <p>The transfer of <strong>{S("playerName")}</strong> from <strong>{S("fromClubName")}</strong> to <strong>{S("toClubName")}</strong> has been <strong>approved</strong>.</p>
+                """),
+
+            EmailTemplateKeys.TransferRejected => (
+                "Transfer rejected",
+                $"""
+                <p>Hi {S("displayName")},</p>
+                <p>The transfer of <strong>{S("playerName")}</strong> from <strong>{S("fromClubName")}</strong> to <strong>{S("toClubName")}</strong> was <strong>rejected</strong>.</p>
+                <p>Reason: {S("remarks")}</p>
+                """),
+
             EmailTemplateKeys.PasswordChanged => (
                 "Your password was changed",
                 $"""

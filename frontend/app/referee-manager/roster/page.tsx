@@ -4,14 +4,34 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { StaffShell } from "@/components/staff/StaffShell";
 import { RefereeNavigation } from "@/components/staff/RefereeNavigation";
-import { demoRefereeWorkspace } from "@/lib/services/refereeWorkspaceService";
+import { useRefereeWorkspace } from "@/lib/hooks/useRefereeWorkspace";
+import { RefereesApi } from "@/lib/api/referees";
+import { ApiError } from "@/lib/api/client";
 import { RefereeRecord } from "@/types";
 
 export default function RefereeRosterPage() {
-  const [referees] = useState<RefereeRecord[]>(demoRefereeWorkspace.referees);
+  const { workspace: w, loading, error, reload } = useRefereeWorkspace();
+  const referees = w.referees;
   const [certFilter, setCertFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [search, setSearch] = useState("");
+  const [suspendTarget, setSuspendTarget] = useState<RefereeRecord | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const setStatus = async (id: string, status: "Active" | "Inactive" | "Suspended") => {
+    setBusyId(id);
+    setActionError(null);
+    try {
+      await RefereesApi.setStatus(id, status);
+      setSuspendTarget(null);
+      await reload();
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : "Could not update this referee's status.");
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const filtered = referees.filter((r) => {
     if (certFilter && r.certification !== certFilter) return false;
@@ -25,14 +45,20 @@ export default function RefereeRosterPage() {
     return parts.length >= 2 ? `${parts[0][0]}${parts[1][0]}` : name.slice(0, 2);
   };
 
+  if (loading || error) {
+    return (
+      <StaffShell requiredRoles={["RefereeManager"]} pageTitle="Referee roster" eyebrow="FFMS referee manager" roleLabel="Referee manager" navigation={<RefereeNavigation />}>
+        <div className="staff-empty"><strong>{error ?? "Loading roster…"}</strong></div>
+      </StaffShell>
+    );
+  }
+
   return (
     <StaffShell
+      requiredRoles={["RefereeManager"]}
       pageTitle="Referee roster"
       eyebrow="FFMS referee manager"
       roleLabel="Referee manager"
-      userName="Patrick Sendegeya"
-      userRole="Referee manager"
-      userInitials="PS"
       navigation={<RefereeNavigation />}
     >
       <div className="staff-page-header">
@@ -57,9 +83,9 @@ export default function RefereeRosterPage() {
             onChange={(e) => setCertFilter(e.target.value)}
           >
             <option value="">All certifications</option>
-            <option value="FIFA-listed">FIFA-listed</option>
             <option value="National">National</option>
             <option value="Regional">Regional</option>
+            <option value="Local">Local</option>
           </select>
         </div>
         <div className="col-auto">
@@ -74,8 +100,8 @@ export default function RefereeRosterPage() {
           >
             <option value="">All statuses</option>
             <option value="Active">Active</option>
-            <option value="Unavailable">Unavailable</option>
-            <option value="Pending">Pending</option>
+            <option value="Inactive">Inactive</option>
+            <option value="Suspended">Suspended</option>
           </select>
         </div>
         <div className="col-auto">
@@ -108,6 +134,8 @@ export default function RefereeRosterPage() {
         )}
       </div>
 
+      {actionError && <div className="alert alert-danger">{actionError}</div>}
+
       <section className="staff-card">
         <div className="staff-table-wrap">
           <table className="table staff-table">
@@ -117,7 +145,6 @@ export default function RefereeRosterPage() {
                 <th scope="col">Certification</th>
                 <th scope="col">Status</th>
                 <th scope="col">Matches</th>
-                <th scope="col">Cards (Y/R)</th>
                 <th scope="col">Next assignment</th>
                 <th scope="col">Actions</th>
               </tr>
@@ -137,11 +164,11 @@ export default function RefereeRosterPage() {
                   <td>
                     <span
                       className={`badge ${
-                        r.certification === "FIFA-listed"
-                          ? "bg-primary"
-                          : r.certification === "National"
+                        r.certification === "National"
                           ? "bg-success"
-                          : "bg-secondary"
+                          : r.certification === "Regional"
+                          ? "bg-secondary"
+                          : "bg-light text-dark"
                       }`}
                     >
                       {r.certification}
@@ -152,7 +179,7 @@ export default function RefereeRosterPage() {
                       className={`staff-status ${
                         r.status === "Active"
                           ? "staff-status--approved"
-                          : r.status === "Unavailable"
+                          : r.status === "Suspended"
                           ? "staff-status--rejected"
                           : "staff-status--pending"
                       }`}
@@ -162,19 +189,37 @@ export default function RefereeRosterPage() {
                   </td>
                   <td>{r.matchesThisSeason}</td>
                   <td>
-                    <span className="badge bg-warning text-dark me-1">{r.yellowCards}</span>
-                    <span className="badge bg-danger">{r.redCards}</span>
-                  </td>
-                  <td>
                     <span className="small">{r.nextMatchday}</span>
                   </td>
                   <td>
-                    <Link
-                      className="btn btn-sm btn-outline-primary"
-                      href={`/referee-manager/referee/${r.id}`}
-                    >
-                      View record
-                    </Link>
+                    <div className="d-flex flex-wrap gap-2">
+                      <Link
+                        className="btn btn-sm btn-outline-primary"
+                        href={`/referee-manager/referee/${r.id}`}
+                      >
+                        View record
+                      </Link>
+                      {r.status === "Active" && (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-danger"
+                          onClick={() => setSuspendTarget(r)}
+                          disabled={busyId === r.id}
+                        >
+                          Suspend
+                        </button>
+                      )}
+                      {r.status !== "Active" && (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-success"
+                          onClick={() => setStatus(r.id, "Active")}
+                          disabled={busyId === r.id}
+                        >
+                          {busyId === r.id ? "Saving…" : "Reactivate"}
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -182,6 +227,37 @@ export default function RefereeRosterPage() {
           </table>
         </div>
       </section>
+
+      {suspendTarget && (
+        <div
+          style={{ position: "fixed", inset: 0, zIndex: 50, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(15,23,42,.55)", padding: "1rem" }}
+          onClick={() => setSuspendTarget(null)}
+        >
+          <div
+            style={{ width: "100%", maxWidth: 400, borderRadius: "var(--ffms-radius)", background: "var(--ffms-white)", boxShadow: "0 24px 48px rgba(15,23,42,.2)", padding: "1.5rem" }}
+            role="dialog" aria-modal="true" aria-labelledby="suspend-modal-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 id="suspend-modal-title" style={{ margin: "0 0 .4rem", fontSize: "1rem", fontWeight: 700 }}>
+              Suspend {suspendTarget.name}?
+            </h3>
+            <p className="text-muted small" style={{ margin: "0 0 1.25rem" }}>
+              They will no longer be assignable to any match until reactivated.
+            </p>
+            <div style={{ display: "flex", gap: ".75rem", justifyContent: "flex-end" }}>
+              <button type="button" className="btn-ffms btn-ffms-outline" onClick={() => setSuspendTarget(null)}>Cancel</button>
+              <button
+                type="button"
+                className="btn-ffms btn-ffms-danger"
+                onClick={() => setStatus(suspendTarget.id, "Suspended")}
+                disabled={busyId === suspendTarget.id}
+              >
+                {busyId === suspendTarget.id ? "Suspending…" : "Suspend referee"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </StaffShell>
   );
 }

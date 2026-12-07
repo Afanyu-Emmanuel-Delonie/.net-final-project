@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { demoAdminWorkspace } from "@/lib/services/adminWorkspaceService";
+import { useAdminWorkspace } from "@/lib/hooks/useAdminWorkspace";
 import {
   IconDashboard,
   IconUser,
@@ -15,11 +15,14 @@ import {
   IconExternalLink,
   IconLogOut,
 } from "@/components/staff/icons";
+import { useAuth } from "@/lib/auth/AuthContext";
 
 export function AdminNavigation({ onItemClick }: { onItemClick?: () => void }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const summary = demoAdminWorkspace.summary;
+  const { logout } = useAuth();
+  const { workspace } = useAdminWorkspace();
+  const summary = workspace.summary;
 
   const isActive = (path: string, tab?: string) => {
     const pathMatch = pathname.toLowerCase().startsWith(path.toLowerCase());
@@ -105,10 +108,18 @@ export function AdminNavigation({ onItemClick }: { onItemClick?: () => void }) {
           <IconExternalLink />
           <span>View public site</span>
         </Link>
-        <Link className="staff-nav__link" href="/account/login" onClick={onItemClick}>
+        <button
+          type="button"
+          className="staff-nav__link"
+          style={{ background: "none", border: "none", width: "100%", textAlign: "left", cursor: "pointer" }}
+          onClick={() => {
+            onItemClick?.();
+            logout();
+          }}
+        >
           <IconLogOut />
           <span>Sign out</span>
-        </Link>
+        </button>
       </div>
     </nav>
   );

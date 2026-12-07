@@ -6,15 +6,16 @@ import { usePathname } from "next/navigation";
 import {
   IconDashboard,
   IconBuilding,
-  IconUser,
   IconSwap,
   IconClipboard,
   IconExternalLink,
   IconLogOut,
 } from "@/components/staff/icons";
+import { useAuth } from "@/lib/auth/AuthContext";
 
 export function StaffNavigation({ onItemClick }: { onItemClick?: () => void }) {
   const pathname = usePathname();
+  const { logout } = useAuth();
 
   const isActive = (prefix: string) => {
     return pathname.toLowerCase().startsWith(prefix.toLowerCase());
@@ -46,27 +47,17 @@ export function StaffNavigation({ onItemClick }: { onItemClick?: () => void }) {
         </Link>
         <Link
           className="staff-nav__link"
-          href="/staff/players/register"
-          aria-current={isActive("/staff/players/register") ? "page" : undefined}
-          onClick={onItemClick}
-        >
-          <IconUser />
-          <span>Players</span>
-        </Link>
-        <Link
-          className="staff-nav__link"
           href="/staff/transfers"
           aria-current={isActive("/staff/transfers") ? "page" : undefined}
           onClick={onItemClick}
         >
           <IconSwap />
           <span>Transfers</span>
-          <span className="staff-nav__count">4</span>
         </Link>
         <Link
           className="staff-nav__link"
-          href="/staff/matches/result"
-          aria-current={isActive("/staff/matches/result") ? "page" : undefined}
+          href="/staff/matches"
+          aria-current={isActive("/staff/matches") ? "page" : undefined}
           onClick={onItemClick}
         >
           <IconClipboard />
@@ -79,10 +70,18 @@ export function StaffNavigation({ onItemClick }: { onItemClick?: () => void }) {
           <IconExternalLink />
           <span>View public site</span>
         </Link>
-        <Link className="staff-nav__link" href="/account/login" onClick={onItemClick}>
+        <button
+          type="button"
+          className="staff-nav__link"
+          style={{ background: "none", border: "none", width: "100%", textAlign: "left", cursor: "pointer" }}
+          onClick={() => {
+            onItemClick?.();
+            logout();
+          }}
+        >
           <IconLogOut />
           <span>Sign out</span>
-        </Link>
+        </button>
       </div>
     </nav>
   );

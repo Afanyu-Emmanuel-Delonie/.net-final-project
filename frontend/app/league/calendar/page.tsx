@@ -1,29 +1,45 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { StaffShell } from "@/components/staff/StaffShell";
 import { LeagueNavigation } from "@/components/staff/LeagueNavigation";
 import { MatchRow } from "@/components/MatchRow";
-import { demoLeagueWorkspace } from "@/lib/services/leagueWorkspaceService";
+import { useLeagueWorkspace } from "@/lib/hooks/useLeagueWorkspace";
 import { ClubBrand } from "@/lib/brand";
-import { MatchRecord } from "@/types";
+import { ClubsApi, ClubProfile } from "@/lib/api/clubs";
+import { MatchesApi } from "@/lib/api/matches";
+import { ApiError } from "@/lib/api/client";
 
 export default function CalendarPage() {
-  const w = demoLeagueWorkspace;
-  const [matches, setMatches] = useState<MatchRecord[]>(w.matches);
+  const { workspace, loading, error, reload } = useLeagueWorkspace();
   const [round, setRound] = useState<"Round 1" | "Round 2">("Round 1");
   const [view, setView] = useState<"matchday" | "club">("matchday");
-  const [selectedClub, setSelectedClub] = useState<string>("RAY");
+  const [selectedClub, setSelectedClub] = useState<string>("");
 
-  // Add match modal state
+  const [clubs, setClubs] = useState<ClubProfile[]>([]);
   const [isAddOpen, setIsAddOpen] = useState(false);
-  const [homeCode, setHomeCode] = useState("RAY");
-  const [awayCode, setAwayCode] = useState("POL");
-  const [stadium, setStadium] = useState("Kigali Pelé Stadium");
-  const [dateStr, setDateStr] = useState("2026-11-28");
+  const [homeClubId, setHomeClubId] = useState("");
+  const [awayClubId, setAwayClubId] = useState("");
+  const [stadium, setStadium] = useState("");
+  const [dateStr, setDateStr] = useState("");
   const [timeStr, setTimeStr] = useState("15:00");
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
-  const filteredMatches = matches.filter((m) => {
+  useEffect(() => {
+    if (workspace.seasonClubs[0] && !selectedClub) setSelectedClub(workspace.seasonClubs[0].code);
+  }, [workspace.seasonClubs, selectedClub]);
+
+  useEffect(() => {
+    if (!isAddOpen) return;
+    ClubsApi.list().then((list) => {
+      setClubs(list);
+      setHomeClubId(list[0]?.id ?? "");
+      setAwayClubId(list[1]?.id ?? "");
+    });
+  }, [isAddOpen]);
+
+  const filteredMatches = workspace.matches.filter((m) => {
     if (m.round !== round) return false;
     if (view === "club" && m.homeCode !== selectedClub && m.awayCode !== selectedClub) {
       return false;
@@ -31,50 +47,61 @@ export default function CalendarPage() {
     return true;
   });
 
-  const handleAddMatch = (e: React.FormEvent) => {
+  const handleAddMatch = async (e: React.FormEvent) => {
     e.preventDefault();
-    const newMatch: MatchRecord = {
-      id: `m-${Date.now()}`,
-      round,
-      matchday: 9,
-      homeCode,
-      awayCode,
-      stadium,
-      date: dateStr,
-      kickoff: timeStr,
-      displayTime: `${dateStr}, ${timeStr}`,
-      status: "Scheduled",
-      score: null,
-      referee: null,
-      squadHome: false,
-      squadAway: false,
-      postponeReason: null,
-    };
-    setMatches((prev) => [...prev, newMatch]);
-    setIsAddOpen(false);
+    if (!workspace.seasonId || !homeClubId || !awayClubId || !dateStr || !timeStr) return;
+    if (homeClubId === awayClubId) {
+      setFormError("Home and away club must be different.");
+      return;
+    }
+
+    setSaving(true);
+    setFormError(null);
+    try {
+      await MatchesApi.create({
+        seasonId: workspace.seasonId,
+        homeClubId,
+        awayClubId,
+        kickoffAt: new Date(`${dateStr}T${timeStr}:00`).toISOString(),
+        venue: stadium || null,
+      });
+      setIsAddOpen(false);
+      await reload();
+    } catch (err) {
+      setFormError(err instanceof ApiError ? err.message : "Could not create the fixture.");
+    } finally {
+      setSaving(false);
+    }
   };
+
+  if (loading || error) {
+    return (
+      <StaffShell requiredRoles={["League"]} pageTitle="Fixture calendar" eyebrow="FFMS league manager" roleLabel="League manager" navigation={<LeagueNavigation />}>
+        <div className="staff-empty"><strong>{error ?? "Loading calendar…"}</strong></div>
+      </StaffShell>
+    );
+  }
 
   return (
     <StaffShell
+      requiredRoles={["League"]}
       pageTitle="Fixture calendar"
       eyebrow="FFMS league manager"
       roleLabel="League manager"
-      userName="Alice Uwase"
-      userRole="League manager"
-      userInitials="AU"
       navigation={<LeagueNavigation />}
     >
       <div className="staff-page-header">
         <div>
           <h2>Fixture calendar</h2>
           <p>
-            {w.seasonName} season, {round}.
+            {workspace.seasonName} season, {round}.
           </p>
         </div>
         <button
           className="btn-ffms btn-ffms-green"
           type="button"
           onClick={() => setIsAddOpen(true)}
+          disabled={!workspace.seasonId}
         >
           Add match
         </button>
@@ -87,14 +114,14 @@ export default function CalendarPage() {
             className={round === "Round 1" ? "is-active" : ""}
             onClick={() => setRound("Round 1")}
           >
-            Round 1 · Sep–Dec
+            Round 1
           </button>
           <button
             type="button"
             className={round === "Round 2" ? "is-active" : ""}
             onClick={() => setRound("Round 2")}
           >
-            Round 2 · Jan–May
+            Round 2
           </button>
         </nav>
 
@@ -122,7 +149,7 @@ export default function CalendarPage() {
               value={selectedClub}
               onChange={(e) => setSelectedClub(e.target.value)}
             >
-              {w.seasonClubs.map((c) => (
+              {workspace.seasonClubs.map((c) => (
                 <option key={c.code} value={c.code}>
                   {ClubBrand.nameFor(c.code)}
                 </option>
@@ -136,7 +163,7 @@ export default function CalendarPage() {
         <div className="staff-card__header">
           <h3>
             {view === "matchday"
-              ? `Matchday ${w.matchdayPlayed}`
+              ? `${round} fixtures`
               : `${ClubBrand.nameFor(selectedClub)} fixtures`}
           </h3>
         </div>
@@ -176,16 +203,17 @@ export default function CalendarPage() {
                   />
                 </div>
                 <div className="modal-body">
+                  {formError && <div className="alert alert-danger">{formError}</div>}
                   <div className="mb-3">
                     <label className="form-label">Home club</label>
                     <select
                       className="form-select"
-                      value={homeCode}
-                      onChange={(e) => setHomeCode(e.target.value)}
+                      value={homeClubId}
+                      onChange={(e) => setHomeClubId(e.target.value)}
                     >
-                      {w.seasonClubs.map((c) => (
-                        <option key={c.code} value={c.code}>
-                          {ClubBrand.nameFor(c.code)}
+                      {clubs.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
                         </option>
                       ))}
                     </select>
@@ -194,12 +222,12 @@ export default function CalendarPage() {
                     <label className="form-label">Away club</label>
                     <select
                       className="form-select"
-                      value={awayCode}
-                      onChange={(e) => setAwayCode(e.target.value)}
+                      value={awayClubId}
+                      onChange={(e) => setAwayClubId(e.target.value)}
                     >
-                      {w.seasonClubs.map((c) => (
-                        <option key={c.code} value={c.code}>
-                          {ClubBrand.nameFor(c.code)}
+                      {clubs.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
                         </option>
                       ))}
                     </select>
@@ -242,11 +270,12 @@ export default function CalendarPage() {
                     type="button"
                     className="btn btn-outline-secondary"
                     onClick={() => setIsAddOpen(false)}
+                    disabled={saving}
                   >
                     Cancel
                   </button>
-                  <button type="submit" className="btn btn-primary">
-                    Create fixture
+                  <button type="submit" className="btn btn-primary" disabled={saving}>
+                    {saving ? "Creating…" : "Create fixture"}
                   </button>
                 </div>
               </form>

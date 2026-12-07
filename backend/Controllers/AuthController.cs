@@ -242,15 +242,23 @@ public class AuthController : ControllerBase
     /// <summary>Returns the signed-in user's own profile and role/scope claims.</summary>
     [HttpGet("me")]
     [Authorize]
-    public IActionResult Me()
+    public async Task<IActionResult> Me()
     {
+        var userId = _currentUser.UserId;
+        if (userId is null) return Unauthorized();
+
+        var user = await _userManager.FindByIdAsync(userId.Value.ToString());
+        if (user is null) return Unauthorized();
+
         return Ok(new
         {
             userId = _currentUser.UserId,
             email = _currentUser.Email,
+            displayName = user.DisplayName,
             role = _currentUser.Role,
             clubId = _currentUser.ClubId,
             refereeId = _currentUser.RefereeId,
+            mustChangePassword = user.MustChangePassword,
         });
     }
 

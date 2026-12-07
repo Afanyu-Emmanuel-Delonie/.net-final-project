@@ -174,6 +174,17 @@
         color: var(--ffms-white);
     }
 
+.btn-ffms-danger {
+    border-color: var(--ffms-red);
+    background: var(--ffms-red);
+    color: var(--ffms-white);
+}
+
+    .btn-ffms-danger:hover {
+        background: color-mix(in srgb, var(--ffms-red) 85%, #000);
+        border-color: color-mix(in srgb, var(--ffms-red) 85%, #000);
+    }
+
 :focus-visible {
     outline: 3px solid var(--ffms-sky-ink);
     outline-offset: 3px;
@@ -191,6 +202,7 @@
     background: var(--ffms-sun);
     color: var(--ffms-ink);
     font-family: var(--ffms-font-display);
+    font-size: var(--ffms-text-sm);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
 }

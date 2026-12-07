@@ -1,63 +1,194 @@
-import { LeagueWorkspace, MatchRecord, StandingEntry, SeasonClub, ScorerEntry, DisciplineEntry } from "@/types";
+import {
+  LeagueWorkspace,
+  MatchRecord,
+  StandingEntry,
+  SeasonClub,
+  ScorerEntry,
+  DisciplineEntry,
+} from "@/types";
+import { SeasonsApi } from "@/lib/api/seasons";
+import { MatchesApi, BackendMatchResponse, BackendMatchStatus } from "@/lib/api/matches";
+import { CompetitionApi } from "@/lib/api/competition";
+import { ClubsApi, ClubProfile } from "@/lib/api/clubs";
+import { LicensesApi } from "@/lib/api/licenses";
+import { RefereeAssignmentsApi } from "@/lib/api/refereeAssignments";
+import { PlayersApi } from "@/lib/api/players";
+import { dateKey, formatDisplayTime, buildMatchdayIndex } from "@/lib/services/matchSchedule";
 
-const initialMatches: MatchRecord[] = [
-  { id: "m1", round: "Round 1", matchday: 8, homeCode: "RAY", awayCode: "POL", stadium: "Kigali Pelé Stadium", date: "2026-11-21", kickoff: "15:00", displayTime: "Sat 21 Nov, 15:00", status: "Finished", score: "2–1", referee: "Eric Nkusi", squadHome: true, squadAway: true, postponeReason: null },
-  { id: "m2", round: "Round 1", matchday: 8, homeCode: "MUK", awayCode: "APR", stadium: "Huye Stadium", date: "2026-11-21", kickoff: "15:00", displayTime: "Sat 21 Nov, 15:00", status: "In play", score: "1–0", referee: "Marie Uwase", squadHome: true, squadAway: true, postponeReason: null },
-  { id: "m3", round: "Round 1", matchday: 8, homeCode: "ETI", awayCode: "MAR", stadium: "Umuganda Stadium", date: "2026-11-22", kickoff: "15:00", displayTime: "Sun 22 Nov, 15:00", status: "Result pending", score: null, referee: "Jean Bosco", squadHome: true, squadAway: false, postponeReason: null },
-  { id: "m4", round: "Round 1", matchday: 8, homeCode: "ASK", awayCode: "KIY", stadium: "Kigali Pelé Stadium", date: "2026-11-22", kickoff: "18:00", displayTime: "Sun 22 Nov, 18:00", status: "Scheduled", score: null, referee: "Divine Ishimwe", squadHome: true, squadAway: true, postponeReason: null },
-  { id: "m5", round: "Round 1", matchday: 8, homeCode: "GIC", awayCode: "BUG", stadium: "Huye Stadium", date: null, kickoff: null, displayTime: "Postponed", status: "Postponed", score: null, referee: null, squadHome: false, squadAway: false, postponeReason: "Pitch unplayable after heavy rain; rescheduled date to follow." },
-];
-
-const initialStandings: StandingEntry[] = [
-  { position: 1, code: "MAR", played: 8, won: 5, drawn: 2, lost: 1, goalsFor: 15, goalsAgainst: 7, form: "WWDWL", isGuest: false, goalDifference: 8, points: 17 },
-  { position: 2, code: "APR", played: 8, won: 5, drawn: 1, lost: 2, goalsFor: 13, goalsAgainst: 6, form: "WDWWL", isGuest: false, goalDifference: 7, points: 16 },
-  { position: 3, code: "RAY", played: 8, won: 4, drawn: 3, lost: 1, goalsFor: 11, goalsAgainst: 6, form: "DWWDW", isGuest: false, goalDifference: 5, points: 15 },
-  { position: 4, code: "POL", played: 8, won: 4, drawn: 2, lost: 2, goalsFor: 10, goalsAgainst: 7, form: "WLWDW", isGuest: false, goalDifference: 3, points: 14 },
-  { position: 5, code: "KIY", played: 8, won: 3, drawn: 3, lost: 2, goalsFor: 9, goalsAgainst: 7, form: "DDWLW", isGuest: false, goalDifference: 2, points: 12 },
-  { position: 6, code: "MUK", played: 8, won: 3, drawn: 2, lost: 3, goalsFor: 8, goalsAgainst: 8, form: "LWDWL", isGuest: false, goalDifference: 0, points: 11 },
-  { position: 7, code: "ETI", played: 8, won: 2, drawn: 3, lost: 3, goalsFor: 8, goalsAgainst: 9, form: "DLWDL", isGuest: false, goalDifference: -1, points: 9 },
-  { position: 8, code: "ASK", played: 8, won: 2, drawn: 2, lost: 4, goalsFor: 7, goalsAgainst: 9, form: "LDLWD", isGuest: true, goalDifference: -2, points: 8 },
-];
-
-const initialSeasonClubs: SeasonClub[] = [
-  { code: "MAR", licensed: true, reason: null },
-  { code: "APR", licensed: true, reason: null },
-  { code: "RAY", licensed: true, reason: null },
-  { code: "POL", licensed: true, reason: null },
-  { code: "KIY", licensed: true, reason: null },
-  { code: "MUK", licensed: true, reason: null },
-  { code: "ETI", licensed: true, reason: null },
-  { code: "GIC", licensed: false, reason: "License rejected — stadium inspection report missing" },
-  { code: "BUG", licensed: true, reason: null },
-  { code: "ASK", licensed: false, reason: "License still pending with Federation Admin" },
-];
-
-const initialScorers: ScorerEntry[] = [
-  { playerName: "Eric Mugisha", code: "APR", goals: 9 },
-  { playerName: "Samuel Niyonzima", code: "RAY", goals: 8 },
-  { playerName: "Didier Ouedraogo", code: "MAR", goals: 7 },
-  { playerName: "Claude Bizimana", code: "POL", goals: 6 },
-];
-
-const initialDiscipline: DisciplineEntry[] = [
-  { playerName: "Jonas Nshimiyimana", code: "MAR", yellow: 4, red: 0, suspended: false },
-  { playerName: "Patrick Habimana", code: "MUK", yellow: 2, red: 1, suspended: true },
-  { playerName: "Eric Twagirayezu", code: "POL", yellow: 5, red: 0, suspended: false },
-];
-
-export const demoLeagueWorkspace: LeagueWorkspace = {
-  seasonName: "2026/27",
-  matchdayPlayed: 8,
-  totalMatchdays: 15,
-  matches: initialMatches,
-  standings: initialStandings,
-  seasonClubs: initialSeasonClubs,
-  scorers: initialScorers,
-  discipline: initialDiscipline,
+const EMPTY_WORKSPACE: LeagueWorkspace = {
+  seasonId: null,
+  seasonName: "No active season",
+  matchdayPlayed: 0,
+  totalMatchdays: 0,
+  matches: [],
+  standings: [],
+  seasonClubs: [],
+  scorers: [],
+  discipline: [],
 };
+
+function deriveMatchStatus(m: BackendMatchResponse): MatchRecord["status"] {
+  switch (m.status) {
+    case "Played":
+      return "Finished";
+    case "Postponed":
+      return "Postponed";
+    case "Cancelled":
+      return "Cancelled";
+    default:
+      return new Date(m.kickoffAt).getTime() <= Date.now() ? "Result pending" : "Scheduled";
+  }
+}
 
 export const LeagueWorkspaceService = {
   async getWorkspace(): Promise<LeagueWorkspace> {
-    return Promise.resolve(demoLeagueWorkspace);
+    const seasons = await SeasonsApi.list();
+    const season = seasons.find((s) => s.isActive) ?? seasons[0];
+    if (!season) return EMPTY_WORKSPACE;
+
+    const [rawMatches, standingRows, scorerRows, clubs, licenses, players] = await Promise.all([
+      MatchesApi.list(season.id),
+      CompetitionApi.standings(season.id),
+      CompetitionApi.scorers(season.id),
+      ClubsApi.list(),
+      LicensesApi.list(),
+      PlayersApi.listRaw(),
+    ]);
+
+    const codeByClubId = new Map<string, string>(clubs.map((c: ClubProfile) => [c.id, c.code]));
+    const statusByPlayerId = new Map(players.map((p) => [p.id, p.status]));
+    const codeFor = (clubId: string, fallbackName: string) => codeByClubId.get(clubId) ?? fallbackName;
+
+    const matchdayIndex = buildMatchdayIndex(rawMatches);
+    const totalMatchdays = new Set(matchdayIndex.values()).size;
+    const playedMatchdayNumbers = rawMatches
+      .filter((m) => m.status === "Played")
+      .map((m) => matchdayIndex.get(dateKey(m.kickoffAt)) ?? 0);
+    const matchdayPlayed = playedMatchdayNumbers.length > 0 ? Math.max(...playedMatchdayNumbers) : 0;
+    const roundSplit = Math.ceil(totalMatchdays / 2);
+
+    const refereeByMatchId = new Map<string, string | null>();
+    await Promise.all(
+      rawMatches.map(async (m) => {
+        const assignments = await RefereeAssignmentsApi.list(m.id);
+        const main = assignments.find((a) => a.role === "Main");
+        refereeByMatchId.set(m.id, main?.refereeName ?? null);
+      }),
+    );
+
+    const matches: MatchRecord[] = rawMatches
+      .slice()
+      .sort((a, b) => new Date(a.kickoffAt).getTime() - new Date(b.kickoffAt).getTime())
+      .map((m) => {
+        const matchday = matchdayIndex.get(dateKey(m.kickoffAt)) ?? 1;
+        return {
+          id: m.id,
+          round: matchday <= roundSplit ? "Round 1" : "Round 2",
+          matchday,
+          homeCode: codeFor(m.homeClubId, m.homeClubName),
+          awayCode: codeFor(m.awayClubId, m.awayClubName),
+          stadium: m.venue ?? "Venue TBC",
+          date: m.kickoffAt.slice(0, 10),
+          kickoff: new Date(m.kickoffAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false }),
+          displayTime: formatDisplayTime(m.kickoffAt),
+          status: deriveMatchStatus(m),
+          score: m.homeScore !== null && m.awayScore !== null ? `${m.homeScore}–${m.awayScore}` : null,
+          referee: refereeByMatchId.get(m.id) ?? null,
+          squadHome: true,
+          squadAway: true,
+          postponeReason: m.postponeReason,
+        };
+      });
+
+    const playedByClub = new Map<string, BackendMatchResponse[]>();
+    for (const m of rawMatches) {
+      if (m.status !== "Played") continue;
+      for (const clubId of [m.homeClubId, m.awayClubId]) {
+        playedByClub.set(clubId, [...(playedByClub.get(clubId) ?? []), m]);
+      }
+    }
+
+    function formFor(clubId: string): string {
+      const played = (playedByClub.get(clubId) ?? [])
+        .slice()
+        .sort((a, b) => new Date(a.kickoffAt).getTime() - new Date(b.kickoffAt).getTime())
+        .slice(-5);
+      return played
+        .map((m) => {
+          const isHome = m.homeClubId === clubId;
+          const own = isHome ? m.homeScore! : m.awayScore!;
+          const opp = isHome ? m.awayScore! : m.homeScore!;
+          return own > opp ? "W" : own < opp ? "L" : "D";
+        })
+        .join("");
+    }
+
+    const standings: StandingEntry[] = standingRows.map((row, i) => ({
+      position: i + 1,
+      code: codeFor(row.clubId, row.clubName),
+      played: row.played,
+      won: row.won,
+      drawn: row.drawn,
+      lost: row.lost,
+      goalsFor: row.goalsFor,
+      goalsAgainst: row.goalsAgainst,
+      form: formFor(row.clubId),
+      isGuest: false,
+      goalDifference: row.goalDifference,
+      points: row.points,
+    }));
+
+    const licensesForSeason = licenses.filter((l) => l.season === season.name);
+    const licenseByClubName = new Map(licensesForSeason.map((l) => [l.club, l]));
+    const seasonClubs: SeasonClub[] = clubs.map((c) => {
+      const license = licenseByClubName.get(c.name);
+      const licensed = license?.status === "Licensed" || license?.status === "Licensed with fine";
+      const reason = licensed
+        ? null
+        : license?.status === "Rejected"
+          ? license.rejectionReason ?? "License rejected"
+          : license
+            ? "License still pending review"
+            : "No license submitted for this season";
+      return { code: c.code, licensed, reason };
+    });
+
+    const scorers: ScorerEntry[] = scorerRows.map((row) => ({
+      playerName: row.playerName,
+      code: codeFor(row.clubId, row.clubName),
+      goals: row.goals,
+    }));
+
+    const disciplineMap = new Map<string, DisciplineEntry>();
+    for (const m of rawMatches) {
+      for (const ev of m.events) {
+        if (ev.type !== "YellowCard" && ev.type !== "RedCard") continue;
+        const existing = disciplineMap.get(ev.playerId) ?? {
+          playerName: ev.playerName,
+          code: codeByClubId.get(ev.clubId) ?? "—",
+          yellow: 0,
+          red: 0,
+          suspended: statusByPlayerId.get(ev.playerId) === "Suspended",
+        };
+        if (ev.type === "YellowCard") existing.yellow += 1;
+        else existing.red += 1;
+        disciplineMap.set(ev.playerId, existing);
+      }
+    }
+    const discipline = Array.from(disciplineMap.values()).sort((a, b) => b.yellow + b.red * 3 - (a.yellow + a.red * 3));
+
+    return {
+      seasonId: season.id,
+      seasonName: season.name,
+      matchdayPlayed,
+      totalMatchdays,
+      matches,
+      standings,
+      seasonClubs,
+      scorers,
+      discipline,
+    };
   },
 };
+
+export type { BackendMatchStatus };

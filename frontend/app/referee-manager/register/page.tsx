@@ -4,28 +4,38 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { StaffShell } from "@/components/staff/StaffShell";
 import { RefereeNavigation } from "@/components/staff/RefereeNavigation";
+import { RefereesApi, RefereeLicenseLevel } from "@/lib/api/referees";
+import { ApiError } from "@/lib/api/client";
 
 export default function RegisterRefereePage() {
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [phone, setPhone] = useState("");
-  const [dob, setDob] = useState("");
-  const [cert, setCert] = useState<"FIFA-listed" | "National" | "Regional">("Regional");
+  const [licenseLevel, setLicenseLevel] = useState<RefereeLicenseLevel>("Regional");
   const [submitted, setSubmitted] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitted(true);
+    setSaving(true);
+    setError(null);
+    try {
+      await RefereesApi.create({ firstName, lastName, phone: phone || null, licenseLevel });
+      setSubmitted(true);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not register this referee.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <StaffShell
+      requiredRoles={["RefereeManager"]}
       pageTitle="Register a referee"
       eyebrow="FFMS referee manager"
       roleLabel="Referee manager"
-      userName="Patrick Sendegeya"
-      userRole="Referee manager"
-      userInitials="PS"
       navigation={<RefereeNavigation />}
     >
       <div className="staff-page-header">
@@ -46,9 +56,9 @@ export default function RegisterRefereePage() {
         <div className="staff-card__body">
           {submitted ? (
             <div className="alert alert-success" role="alert">
-              <strong>Application submitted!</strong>
+              <strong>Referee registered!</strong>
               <p className="mb-0 mt-2">
-                {name}&apos;s documents have been submitted to the referee committee for licensing review.
+                {firstName} {lastName} has been added to the active referee pool.
               </p>
               <div className="mt-3">
                 <Link className="btn btn-primary btn-sm" href="/referee-manager/roster">
@@ -58,38 +68,39 @@ export default function RegisterRefereePage() {
             </div>
           ) : (
             <form onSubmit={handleSubmit}>
+              {error && <div className="alert alert-danger">{error}</div>}
               <div className="staff-form-section mb-4">
                 <h4 className="fs-5 mb-3">Official details</h4>
                 <div className="row g-3">
                   <div className="col-md-6">
-                    <label className="form-label" htmlFor="ref-name">
-                      Full name *
+                    <label className="form-label" htmlFor="ref-first-name">
+                      First name *
                     </label>
                     <input
                       className="form-control"
-                      id="ref-name"
+                      id="ref-first-name"
                       type="text"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
+                      value={firstName}
+                      onChange={(e) => setFirstName(e.target.value)}
                       required
                     />
                   </div>
                   <div className="col-md-6">
-                    <label className="form-label" htmlFor="ref-email">
-                      Email address *
+                    <label className="form-label" htmlFor="ref-last-name">
+                      Last name *
                     </label>
                     <input
                       className="form-control"
-                      id="ref-email"
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      id="ref-last-name"
+                      type="text"
+                      value={lastName}
+                      onChange={(e) => setLastName(e.target.value)}
                       required
                     />
                   </div>
                   <div className="col-md-6">
                     <label className="form-label" htmlFor="ref-phone">
-                      Phone number *
+                      Phone number
                     </label>
                     <input
                       className="form-control"
@@ -97,51 +108,23 @@ export default function RegisterRefereePage() {
                       type="tel"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
-                      required
-                    />
-                  </div>
-                  <div className="col-md-6">
-                    <label className="form-label" htmlFor="ref-dob">
-                      Date of birth *
-                    </label>
-                    <input
-                      className="form-control"
-                      id="ref-dob"
-                      type="date"
-                      value={dob}
-                      onChange={(e) => setDob(e.target.value)}
-                      required
                     />
                   </div>
                   <div className="col-md-6">
                     <label className="form-label" htmlFor="ref-cert">
-                      Certification level *
+                      License level *
                     </label>
                     <select
                       className="form-select"
                       id="ref-cert"
-                      value={cert}
-                      onChange={(e) => setCert(e.target.value as "FIFA-listed" | "National" | "Regional")}
+                      value={licenseLevel}
+                      onChange={(e) => setLicenseLevel(e.target.value as RefereeLicenseLevel)}
                       required
                     >
-                      <option value="FIFA-listed">FIFA-listed</option>
                       <option value="National">National</option>
                       <option value="Regional">Regional</option>
+                      <option value="Local">Local</option>
                     </select>
-                  </div>
-                </div>
-              </div>
-
-              <div className="staff-form-section mb-4 border-top pt-3">
-                <h4 className="fs-5 mb-3">Supporting certifications</h4>
-                <div className="row g-3">
-                  <div className="col-md-6">
-                    <label className="form-label">Annual medical clearance (PDF) *</label>
-                    <input className="form-control" type="file" accept=".pdf" />
-                  </div>
-                  <div className="col-md-6">
-                    <label className="form-label">FIFA/FERWAFA fitness test certificate *</label>
-                    <input className="form-control" type="file" accept=".pdf" />
                   </div>
                 </div>
               </div>
@@ -150,8 +133,8 @@ export default function RegisterRefereePage() {
                 <Link className="btn btn-outline-secondary" href="/referee-manager/roster">
                   Cancel
                 </Link>
-                <button type="submit" className="btn-ffms btn-ffms-green">
-                  Register referee
+                <button type="submit" className="btn-ffms btn-ffms-green" disabled={saving}>
+                  {saving ? "Registering…" : "Register referee"}
                 </button>
               </div>
             </form>

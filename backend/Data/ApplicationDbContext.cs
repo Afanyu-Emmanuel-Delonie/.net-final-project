@@ -24,6 +24,13 @@ public class ApplicationDbContext : IdentityDbContext<AppUser, AppRole, Guid>
     public DbSet<Player> Players => Set<Player>();
     public DbSet<PlayerRegistration> PlayerRegistrations => Set<PlayerRegistration>();
     public DbSet<PlayerDocument> PlayerDocuments => Set<PlayerDocument>();
+    public DbSet<Transfer> Transfers => Set<Transfer>();
+    public DbSet<Season> Seasons => Set<Season>();
+    public DbSet<Match> Matches => Set<Match>();
+    public DbSet<MatchEvent> MatchEvents => Set<MatchEvent>();
+    public DbSet<Referee> Referees => Set<Referee>();
+    public DbSet<RefereeAssignment> RefereeAssignments => Set<RefereeAssignment>();
+    public DbSet<LeagueRule> LeagueRules => Set<LeagueRule>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -141,6 +148,77 @@ public class ApplicationDbContext : IdentityDbContext<AppUser, AppRole, Guid>
             // scoped too, not just access through an already-filtered PlayerRegistration join.
             b.HasQueryFilter(d => _currentUser.Role != Entities.Roles.Club ||
                 Set<PlayerRegistration>().Any(r => r.Id == d.PlayerRegistrationId && r.ClubId == _currentUser.ClubId));
+        });
+
+        builder.Entity<Transfer>(b =>
+        {
+            // Restrict on all three Club-rooted FKs: Player and Club already cascade elsewhere,
+            // and SQL Server rejects multiple cascade paths into the same root table.
+            b.HasOne(t => t.Player)
+                .WithMany()
+                .HasForeignKey(t => t.PlayerId)
+                .OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(t => t.FromClub)
+                .WithMany()
+                .HasForeignKey(t => t.FromClubId)
+                .OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(t => t.ToClub)
+                .WithMany()
+                .HasForeignKey(t => t.ToClubId)
+                .OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(t => t.RegistrationWindow)
+                .WithMany()
+                .HasForeignKey(t => t.RegistrationWindowId)
+                .OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(t => t.FromClubId);
+            b.HasIndex(t => t.ToClubId);
+            b.HasIndex(t => t.PlayerId);
+
+            // A transfer touches two clubs, unlike License/Registration's single-club filter:
+            // a Club-role token can see it if it's on either side.
+            b.HasQueryFilter(t => _currentUser.Role != Entities.Roles.Club ||
+                t.FromClubId == _currentUser.ClubId || t.ToClubId == _currentUser.ClubId);
+        });
+
+        // Competition data (seasons, fixtures, results, scorers, discipline) is league-wide -
+        // every role reads the same table, so none of these need a query filter.
+        builder.Entity<Season>(b =>
+        {
+            b.Property(s => s.Name).HasMaxLength(50).IsRequired();
+        });
+
+        builder.Entity<Match>(b =>
+        {
+            b.HasOne(m => m.Season).WithMany().HasForeignKey(m => m.SeasonId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(m => m.HomeClub).WithMany().HasForeignKey(m => m.HomeClubId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(m => m.AwayClub).WithMany().HasForeignKey(m => m.AwayClubId).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(m => m.SeasonId);
+            b.Property(m => m.Venue).HasMaxLength(200);
+        });
+
+        builder.Entity<MatchEvent>(b =>
+        {
+            b.HasOne(e => e.Match).WithMany().HasForeignKey(e => e.MatchId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(e => e.Player).WithMany().HasForeignKey(e => e.PlayerId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(e => e.Club).WithMany().HasForeignKey(e => e.ClubId).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(e => e.MatchId);
+            b.HasIndex(e => e.PlayerId);
+        });
+
+        builder.Entity<Referee>(b =>
+        {
+            b.Property(r => r.FirstName).HasMaxLength(100).IsRequired();
+            b.Property(r => r.LastName).HasMaxLength(100).IsRequired();
+            b.Property(r => r.Phone).HasMaxLength(30);
+        });
+
+        builder.Entity<RefereeAssignment>(b =>
+        {
+            b.HasOne(a => a.Match).WithMany().HasForeignKey(a => a.MatchId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(a => a.Referee).WithMany().HasForeignKey(a => a.RefereeId).OnDelete(DeleteBehavior.Restrict);
+            // One referee per role per match - e.g. only one "Main" assignment.
+            b.HasIndex(a => new { a.MatchId, a.Role }).IsUnique();
+            b.HasIndex(a => a.RefereeId);
         });
     }
 }

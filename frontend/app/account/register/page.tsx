@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { AuthVisual } from "@/components/AuthVisual";
 import { CLUB_NAMES } from "@/lib/brand";
+import { PasswordInput } from "@/components/PasswordInput";
 
 export default function RegisterPage() {
   const [name, setName] = useState("");
@@ -33,18 +34,24 @@ export default function RegisterPage() {
           </p>
 
           {submitted ? (
-            <div className="mt-4">
-              <div className="alert alert-success" role="alert">
-                <strong>Request submitted successfully!</strong>
-                <p className="mb-0 mt-2">
-                  Your request has been forwarded to FERWAFA for review. You will receive an email once your account has been approved.
-                </p>
+            <div style={{ marginTop: "1.5rem" }}>
+              <div
+                style={{
+                  padding: ".85rem 1rem",
+                  borderRadius: "var(--ffms-radius)",
+                  border: "1px solid color-mix(in srgb, var(--ffms-green) 30%, transparent)",
+                  background: "color-mix(in srgb, var(--ffms-green) 10%, transparent)",
+                  color: "var(--ffms-green-dark)",
+                  marginBottom: "1rem",
+                }}
+                role="alert"
+              >
+                <strong style={{ display: "block", marginBottom: ".3rem" }}>Request submitted!</strong>
+                Your request has been forwarded to FERWAFA for review. You&apos;ll receive an email once approved.
               </div>
-              <p className="auth-switch mt-3">
-                <Link href="/account/login" className="btn-ffms btn-ffms-green">
-                  Return to sign in
-                </Link>
-              </p>
+              <Link href="/account/login" className="btn-ffms btn-ffms-green auth-submit">
+                Return to sign in
+              </Link>
             </div>
           ) : (
             <form onSubmit={handleSubmit}>
@@ -111,9 +118,8 @@ export default function RegisterPage() {
 
               <div className="form-field">
                 <label htmlFor="reg-pass">Password</label>
-                <input
+                <PasswordInput
                   id="reg-pass"
-                  type="password"
                   autoComplete="new-password"
                   placeholder="At least 8 characters"
                   value={password}
@@ -125,9 +131,8 @@ export default function RegisterPage() {
 
               <div className="form-field">
                 <label htmlFor="reg-pass2">Confirm password</label>
-                <input
+                <PasswordInput
                   id="reg-pass2"
-                  type="password"
                   autoComplete="new-password"
                   placeholder="Re-enter your password"
                   value={passwordConfirm}
