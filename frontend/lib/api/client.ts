@@ -70,7 +70,8 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
     await ensureFreshToken();
   }
 
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const isFormData = body instanceof FormData;
+  const headers: Record<string, string> = isFormData ? {} : { "Content-Type": "application/json" };
   const attachAuthHeader = () => {
     if (!auth) return;
     const token = tokenStore.getAccessToken();
@@ -82,7 +83,7 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
     fetch(`${API_BASE_URL}${path}`, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: isFormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
     });
 
   let res = await doFetch();
@@ -111,4 +112,34 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   }
 
   return data as T;
+}
+
+/** Like apiFetch, but for a binary download (e.g. a document) instead of a JSON body. */
+export async function apiFetchBlob(path: string): Promise<Blob> {
+  await ensureFreshToken();
+
+  const headers: Record<string, string> = {};
+  const attachAuthHeader = () => {
+    const token = tokenStore.getAccessToken();
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+  };
+  attachAuthHeader();
+
+  const doFetch = () => fetch(`${API_BASE_URL}${path}`, { headers });
+
+  let res = await doFetch();
+
+  if (res.status === 401) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed) {
+      attachAuthHeader();
+      res = await doFetch();
+    }
+  }
+
+  if (!res.ok) {
+    throw new ApiError(res.status, res.statusText || `Request failed with status ${res.status}`);
+  }
+
+  return res.blob();
 }

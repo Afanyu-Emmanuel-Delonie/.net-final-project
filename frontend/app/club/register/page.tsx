@@ -7,6 +7,7 @@ import { ClubNavigation } from "@/components/staff/ClubNavigation";
 import { ApiError } from "@/lib/api/client";
 import { WindowsApi } from "@/lib/api/windows";
 import { RegistrationsApi } from "@/lib/api/registrations";
+import { DocumentsApi, UploadedDocument } from "@/lib/api/documents";
 import { BackendPlayerPosition } from "@/lib/api/players";
 import { IconCheck, IconX } from "@/components/staff/icons";
 
@@ -57,10 +58,13 @@ export default function RegisterPlayerPage() {
   const [contractEnd, setContractEnd] = useState("");
   const [jerseyNumber, setJerseyNumber] = useState("");
 
-  // Step 3 — documents
-  const [hasContract, setHasContract] = useState(false);
-  const [hasMedical, setHasMedical] = useState(false);
-  const [hasInsurance, setHasInsurance] = useState(false);
+  // Step 3 — documents (each is uploaded as soon as it's picked, so step3Valid only
+  // flips true once the real file has a storage key back from the server)
+  const [contractDoc, setContractDoc] = useState<UploadedDocument | null>(null);
+  const [medicalDoc, setMedicalDoc] = useState<UploadedDocument | null>(null);
+  const [insuranceDoc, setInsuranceDoc] = useState<UploadedDocument | null>(null);
+  const [uploadingField, setUploadingField] = useState<"contract" | "medical" | "insurance" | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [feePaid, setFeePaid] = useState(false);
   const [foreignFee, setForeignFee] = useState("");
 
@@ -70,11 +74,33 @@ export default function RegisterPlayerPage() {
   const step1Valid = firstName.trim() && lastName.trim() && dob && idNumber.trim();
   const step2Valid = position && contractEnd;
   const step3Valid =
-    hasContract && hasMedical && hasInsurance && (!isForeign || (feePaid && Number(foreignFee) > 0));
+    !!contractDoc && !!medicalDoc && !!insuranceDoc && !uploadingField &&
+    (!isForeign || (feePaid && Number(foreignFee) > 0));
+
+  const handleFileSelected = async (
+    field: "contract" | "medical" | "insurance",
+    file: File | null,
+  ) => {
+    const setDoc = field === "contract" ? setContractDoc : field === "medical" ? setMedicalDoc : setInsuranceDoc;
+    if (!file) {
+      setDoc(null);
+      return;
+    }
+    setUploadError(null);
+    setUploadingField(field);
+    try {
+      setDoc(await DocumentsApi.uploadRegistrationDocument(file));
+    } catch (err) {
+      setDoc(null);
+      setUploadError(err instanceof ApiError ? err.message : "Could not upload this file.");
+    } finally {
+      setUploadingField(null);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!step3Valid || !openWindow) return;
+    if (!step3Valid || !openWindow || !contractDoc || !medicalDoc || !insuranceDoc) return;
     setSubmitting(true);
     setSubmitError(null);
     try {
@@ -92,9 +118,9 @@ export default function RegisterPlayerPage() {
         isForeign,
         foreignFeeRwf: isForeign ? Number(foreignFee) : undefined,
         documents: [
-          { type: "Contract", storedPath: `pending-upload/contract-${Date.now()}.pdf` },
-          { type: "MedicalReport", storedPath: `pending-upload/medical-${Date.now()}.pdf` },
-          { type: "Insurance", storedPath: `pending-upload/insurance-${Date.now()}.pdf` },
+          { type: "Contract", storedPath: contractDoc.storedPath, contentType: contractDoc.contentType, sizeBytes: contractDoc.sizeBytes },
+          { type: "MedicalReport", storedPath: medicalDoc.storedPath, contentType: medicalDoc.contentType, sizeBytes: medicalDoc.sizeBytes },
+          { type: "Insurance", storedPath: insuranceDoc.storedPath, contentType: insuranceDoc.contentType, sizeBytes: insuranceDoc.sizeBytes },
         ],
       });
       setSubmitted(true);
@@ -148,8 +174,8 @@ export default function RegisterPlayerPage() {
                 setStep(1);
                 setFirstName(""); setLastName(""); setDob(""); setNationality("Rwandan");
                 setIdNumber(""); setPhone(""); setPosition("Midfielder"); setContractEnd("");
-                setJerseyNumber(""); setHasContract(false); setHasMedical(false);
-                setHasInsurance(false); setFeePaid(false);
+                setJerseyNumber(""); setContractDoc(null); setMedicalDoc(null);
+                setInsuranceDoc(null); setFeePaid(false);
               }}
             >
               Register another
@@ -437,10 +463,11 @@ export default function RegisterPlayerPage() {
                         type="file"
                         accept=".pdf"
                         style={{ display: "block", width: "100%", cursor: "pointer" }}
-                        onChange={(e) => setHasContract(!!e.target.files?.length)}
+                        disabled={uploadingField === "contract"}
+                        onChange={(e) => handleFileSelected("contract", e.target.files?.[0] ?? null)}
                       />
                       <p style={{ margin: ".4rem 0 0", fontSize: ".78rem" }}>
-                        PDF only · max 5 MB
+                        {uploadingField === "contract" ? "Uploading…" : contractDoc ? "✓ Uploaded" : "PDF only · max 5 MB"}
                       </p>
                     </div>
                   </div>
@@ -453,10 +480,11 @@ export default function RegisterPlayerPage() {
                         type="file"
                         accept=".pdf"
                         style={{ display: "block", width: "100%", cursor: "pointer" }}
-                        onChange={(e) => setHasMedical(!!e.target.files?.length)}
+                        disabled={uploadingField === "medical"}
+                        onChange={(e) => handleFileSelected("medical", e.target.files?.[0] ?? null)}
                       />
                       <p style={{ margin: ".4rem 0 0", fontSize: ".78rem" }}>
-                        PDF only · max 5 MB
+                        {uploadingField === "medical" ? "Uploading…" : medicalDoc ? "✓ Uploaded" : "PDF only · max 5 MB"}
                       </p>
                     </div>
                   </div>
@@ -469,10 +497,11 @@ export default function RegisterPlayerPage() {
                         type="file"
                         accept=".pdf"
                         style={{ display: "block", width: "100%", cursor: "pointer" }}
-                        onChange={(e) => setHasInsurance(!!e.target.files?.length)}
+                        disabled={uploadingField === "insurance"}
+                        onChange={(e) => handleFileSelected("insurance", e.target.files?.[0] ?? null)}
                       />
                       <p style={{ margin: ".4rem 0 0", fontSize: ".78rem" }}>
-                        PDF only · max 5 MB
+                        {uploadingField === "insurance" ? "Uploading…" : insuranceDoc ? "✓ Uploaded" : "PDF only · max 5 MB"}
                       </p>
                     </div>
                   </div>
@@ -523,9 +552,9 @@ export default function RegisterPlayerPage() {
                 </p>
                 <ul className="check-list">
                   {[
-                    { label: "Signed contract uploaded", ok: hasContract },
-                    { label: "Medical clearance uploaded", ok: hasMedical },
-                    { label: "Insurance certificate uploaded", ok: hasInsurance },
+                    { label: "Signed contract uploaded", ok: !!contractDoc },
+                    { label: "Medical clearance uploaded", ok: !!medicalDoc },
+                    { label: "Insurance certificate uploaded", ok: !!insuranceDoc },
                     ...(isForeign ? [{ label: "Foreign player fee confirmed", ok: feePaid && Number(foreignFee) > 0 }] : []),
                   ].map(({ label, ok }) => (
                     <li key={label} className="check-list__item">
@@ -538,6 +567,9 @@ export default function RegisterPlayerPage() {
                 </ul>
               </div>
 
+              {uploadError && (
+                <p style={{ color: "var(--bs-danger)", fontSize: ".85rem", margin: "0 0 .75rem" }}>{uploadError}</p>
+              )}
               {submitError && (
                 <p style={{ color: "var(--bs-danger)", fontSize: ".85rem", margin: "0 0 .75rem" }}>{submitError}</p>
               )}

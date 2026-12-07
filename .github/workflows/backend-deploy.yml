@@ -1,0 +1,33 @@
+name: Deploy backend
+
+on:
+  workflow_run:
+    workflows: ["Backend CI"]
+    types: [completed]
+    branches: [main]
+
+jobs:
+  deploy:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render deployment
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          test -n "$DEPLOY_HOOK" || { echo "RENDER_DEPLOY_HOOK secret is required"; exit 1; }
+          curl --fail --silent --show-error -X POST "$DEPLOY_HOOK"
+      - name: Wait for this commit to become healthy
+        env:
+          API_URL: ${{ vars.FFMS_API_URL }}
+          EXPECTED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          test -n "$API_URL" || { echo "FFMS_API_URL repository variable is required"; exit 1; }
+          for attempt in $(seq 1 40); do
+            response=$(curl --fail --silent "$API_URL/api/health" || true)
+            echo "$response"
+            if echo "$response" | grep -q '"status":"ok"' && echo "$response" | grep -q "$EXPECTED_SHA"; then exit 0; fi
+            sleep 15
+          done
+          echo "The deployed health endpoint did not report the expected commit $EXPECTED_SHA"
+          exit 1

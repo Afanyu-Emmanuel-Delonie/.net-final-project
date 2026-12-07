@@ -1,4 +1,5 @@
 using System.Text;
+using System.Reflection;
 using System.Threading.RateLimiting;
 using backend.Data;
 using backend.Entities;
@@ -6,6 +7,7 @@ using backend.Options;
 using backend.Services.Audit;
 using backend.Services.Auth;
 using backend.Services.Email;
+using backend.Services.Storage;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
@@ -40,6 +42,14 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));
 builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection(SmtpOptions.SectionName));
 builder.Services.Configure<OtpOptions>(builder.Configuration.GetSection(OtpOptions.SectionName));
+builder.Services.AddOptions<TotpOptions>()
+    .Bind(builder.Configuration.GetSection(TotpOptions.SectionName))
+    .Validate(options =>
+    {
+        try { return Convert.FromBase64String(options.EncryptionKey).Length == 32; }
+        catch (FormatException) { return false; }
+    }, "Totp:EncryptionKey must be a base64-encoded 32-byte key.")
+    .ValidateOnStart();
 
 var jwtOptions = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
 var smtpOptions = builder.Configuration.GetSection(SmtpOptions.SectionName).Get<SmtpOptions>() ?? new SmtpOptions();
@@ -112,11 +122,14 @@ builder.Services.AddRateLimiter(options =>
 
 // ---- App services ------------------------------------------------
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddMemoryCache();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IOtpService, OtpService>();
+builder.Services.AddScoped<ITotpService, TotpService>();
 builder.Services.AddScoped<IEmailOutbox, EmailOutbox>();
 builder.Services.AddScoped<IAuditLogger, AuditLogger>();
+builder.Services.AddSingleton<IFileStorage, LocalFileStorage>();
 builder.Services.AddSingleton<IEmailTemplateRenderer, EmailTemplateRenderer>();
 
 if (smtpOptions.Enabled)
@@ -140,7 +153,7 @@ builder.Services.AddSwaggerGen(options =>
     {
         Title = "FFMS API",
         Version = "v1",
-        Description = "Rwanda Premier League management system - auth/RBAC, clubs & licensing, player registration, transfers, competition (seasons/matches/standings/discipline), and referees. Running against a local dev database until the production connection string is supplied.",
+        Description = "Rwanda Premier League management system - auth/RBAC, clubs & licensing, player registration, transfers, competition (seasons/matches/standings/discipline), and referees. The API uses the database configured for this environment.",
     });
 
     var jwtScheme = new OpenApiSecurityScheme
@@ -155,9 +168,11 @@ builder.Services.AddSwaggerGen(options =>
     };
     options.AddSecurityDefinition("Bearer", jwtScheme);
     options.AddSecurityRequirement(new OpenApiSecurityRequirement { [jwtScheme] = [] });
+    var xmlPath = Path.Combine(AppContext.BaseDirectory, $"{Assembly.GetExecutingAssembly().GetName().Name}.xml");
+    if (File.Exists(xmlPath)) options.IncludeXmlComments(xmlPath, includeControllerXmlComments: true);
 });
 
-// ---- CORS (frontend is a separate origin once it's wired up) ------------
+// ---- CORS (frontend and API are deployed as separate origins) ------------
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options =>
 {
@@ -171,6 +186,17 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
+
+app.MapGet("/api/health", () => Results.Ok(new
+{
+    status = "ok",
+    version = Environment.GetEnvironmentVariable("APP_VERSION")
+        ?? Environment.GetEnvironmentVariable("GIT_COMMIT")
+        ?? Environment.GetEnvironmentVariable("RENDER_GIT_COMMIT")
+        ?? "local",
+    builtAt = Environment.GetEnvironmentVariable("BUILD_TIMESTAMP")
+        ?? File.GetLastWriteTimeUtc(Assembly.GetExecutingAssembly().Location).ToString("O"),
+})).AllowAnonymous();
 
 using (var scope = app.Services.CreateScope())
 {
@@ -202,6 +228,27 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
+app.Use(async (context, next) =>
+{
+    if (context.User.HasClaim("mfa_enrollment_required", "true"))
+    {
+        var path = context.Request.Path.Value ?? string.Empty;
+        var permitted = HttpMethods.IsGet(context.Request.Method) && path.Equals("/api/auth/me", StringComparison.OrdinalIgnoreCase)
+            || path.Equals("/api/auth/mfa/enroll", StringComparison.OrdinalIgnoreCase)
+            || path.Equals("/api/auth/mfa/enroll/verify", StringComparison.OrdinalIgnoreCase)
+            || path.Equals("/api/auth/logout", StringComparison.OrdinalIgnoreCase);
+        if (!permitted)
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await context.Response.WriteAsJsonAsync(new { message = "Complete authenticator MFA enrollment before using the application." });
+            return;
+        }
+    }
+    await next();
+});
+
 app.MapControllers();
 
 app.Run();
+
+public partial class Program { }

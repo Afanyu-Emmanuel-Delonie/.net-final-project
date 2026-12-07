@@ -4,6 +4,7 @@ using backend.Entities;
 using backend.Services.Audit;
 using backend.Services.Auth;
 using backend.Services.Email;
+using backend.Services.Storage;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -24,13 +25,20 @@ public class RegistrationsController : ControllerBase
     private readonly ICurrentUserService _currentUser;
     private readonly IAuditLogger _auditLogger;
     private readonly IEmailOutbox _emailOutbox;
+    private readonly IFileStorage _fileStorage;
 
-    public RegistrationsController(ApplicationDbContext db, ICurrentUserService currentUser, IAuditLogger auditLogger, IEmailOutbox emailOutbox)
+    public RegistrationsController(
+        ApplicationDbContext db,
+        ICurrentUserService currentUser,
+        IAuditLogger auditLogger,
+        IEmailOutbox emailOutbox,
+        IFileStorage fileStorage)
     {
         _db = db;
         _currentUser = currentUser;
         _auditLogger = auditLogger;
         _emailOutbox = emailOutbox;
+        _fileStorage = fileStorage;
     }
 
     /// <summary>Lists registrations. A Club-role token only ever sees its own (EF query filter) - Admin sees all.</summary>
@@ -169,6 +177,51 @@ public class RegistrationsController : ControllerBase
 
         var full = await Query().FirstAsync(r => r.Id == registration.Id, ct);
         return CreatedAtAction(nameof(Get), new { id = registration.Id }, (await ToResponsesAsync([full], ct)).Single());
+    }
+
+    /// <summary>
+    /// Uploads one registration document (PDF, max 5 MB) and returns its storage key - call
+    /// this once per file before submitting, then pass the returned info in
+    /// SubmitRegistrationRequest.Documents.
+    /// </summary>
+    [HttpPost("documents/upload")]
+    [Authorize(Roles = Roles.Club)]
+    [RequestSizeLimit(5_500_000)]
+    public async Task<ActionResult<UploadedDocumentResponse>> UploadDocument(IFormFile? file, CancellationToken ct)
+    {
+        if (file is null || file.Length == 0)
+        {
+            return BadRequest(new { message = "No file provided." });
+        }
+        if (file.Length > 5_000_000)
+        {
+            return BadRequest(new { message = "File must be 5 MB or smaller." });
+        }
+        if (file.ContentType != "application/pdf")
+        {
+            return BadRequest(new { message = "Only PDF files are accepted." });
+        }
+
+        await using var stream = file.OpenReadStream();
+        var (key, size) = await _fileStorage.SaveAsync(stream, file.FileName, ct);
+        return Ok(new UploadedDocumentResponse(key, file.ContentType, size));
+    }
+
+    /// <summary>Downloads one document attached to a registration, subject to the same scoping as Get.</summary>
+    [HttpGet("{registrationId:guid}/documents/{documentId:guid}/download")]
+    public async Task<IActionResult> DownloadDocument(Guid registrationId, Guid documentId, CancellationToken ct)
+    {
+        var registration = await Query().FirstOrDefaultAsync(r => r.Id == registrationId, ct);
+        if (registration is null) return NotFound();
+
+        var document = await _db.PlayerDocuments.FirstOrDefaultAsync(d => d.Id == documentId && d.PlayerRegistrationId == registrationId, ct);
+        if (document is null) return NotFound();
+
+        var stream = await _fileStorage.OpenAsync(document.StoredPath, ct);
+        if (stream is null) return NotFound(new { message = "This document's file is not available." });
+
+        var fileName = $"{document.Type}-{document.Id:N}.pdf";
+        return File(stream, document.ContentType ?? "application/octet-stream", fileName);
     }
 
     /// <summary>

@@ -104,7 +104,9 @@ export const LeagueWorkspaceService = {
     for (const m of rawMatches) {
       if (m.status !== "Played") continue;
       for (const clubId of [m.homeClubId, m.awayClubId]) {
-        playedByClub.set(clubId, [...(playedByClub.get(clubId) ?? []), m]);
+        const matches = playedByClub.get(clubId) ?? [];
+        matches.push(m);
+        playedByClub.set(clubId, matches);
       }
     }
 

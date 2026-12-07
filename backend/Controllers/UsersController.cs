@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using backend.Data;
 using backend.Dtos.Users;
 using backend.Entities;
@@ -82,7 +81,7 @@ public class UsersController : ControllerBase
             return Conflict(new { message = "A user with this email already exists." });
         }
 
-        var tempPassword = GenerateTempPassword();
+        var tempPassword = TempPasswordGenerator.Generate();
         var user = new AppUser
         {
             Email = request.Email,
@@ -175,40 +174,4 @@ public class UsersController : ControllerBase
     private static UserResponse ToResponse(AppUser u, string role) => new(
         u.Id, u.Email ?? string.Empty, u.DisplayName, role, u.ClubId, u.RefereeId,
         u.IsActive, u.EmailConfirmed, u.MustChangePassword, u.CreatedAt);
-
-    private static string GenerateTempPassword()
-    {
-        // Meets the Identity password policy (upper, lower, digit, non-alphanumeric) by
-        // construction - one guaranteed char from each required class, not left to chance.
-        const string uppers = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-        const string lowers = "abcdefghijkmnpqrstuvwxyz";
-        const string digits = "23456789";
-        const string symbols = "!@#$%^&*";
-        const string all = uppers + lowers + digits + symbols;
-
-        var required = new[]
-        {
-            uppers[RandomNumberGenerator.GetInt32(uppers.Length)],
-            lowers[RandomNumberGenerator.GetInt32(lowers.Length)],
-            digits[RandomNumberGenerator.GetInt32(digits.Length)],
-            symbols[RandomNumberGenerator.GetInt32(symbols.Length)],
-        };
-
-        const int length = 12;
-        var rest = new char[length - required.Length];
-        for (var i = 0; i < rest.Length; i++)
-        {
-            rest[i] = all[RandomNumberGenerator.GetInt32(all.Length)];
-        }
-
-        var combined = required.Concat(rest).ToArray();
-        // Shuffle (Fisher-Yates) so the required chars aren't always in the same positions.
-        for (var i = combined.Length - 1; i > 0; i--)
-        {
-            var j = RandomNumberGenerator.GetInt32(i + 1);
-            (combined[i], combined[j]) = (combined[j], combined[i]);
-        }
-
-        return new string(combined);
-    }
 }

@@ -12,8 +12,10 @@ import {
 } from "@/components/staff/DashboardCharts";
 import { PlayersApi } from "@/lib/api/players";
 import { ApiError } from "@/lib/api/client";
+import { useAuth } from "@/lib/auth/AuthContext";
 
 export default function AdminDashboardPage() {
+  const { user } = useAuth();
   const { workspace: w, loading, error, reload } = useAdminWorkspace();
   const s = w.summary;
   const [liftingId, setLiftingId] = React.useState<string | null>(null);
@@ -73,7 +75,7 @@ export default function AdminDashboardPage() {
       {/* page header */}
       <div className="staff-page-header" style={{ marginBottom: "1rem" }}>
         <div>
-          <h2 style={{ fontSize: "1.1rem", marginBottom: ".2rem" }}>Good morning, Jean Claude</h2>
+          <h2 style={{ fontSize: "1.1rem", marginBottom: ".2rem" }}>Good morning, {user?.displayName ?? "there"}</h2>
           <p style={{ fontSize: ".82rem", margin: 0 }}>Rwanda Premier League 2026/27 · pending items need your attention.</p>
         </div>
         <Link className="btn-ffms btn-ffms-green" href="/admin/approvals?tab=players" style={{ minHeight: 38, fontSize: ".82rem", padding: "0 1rem" }}>

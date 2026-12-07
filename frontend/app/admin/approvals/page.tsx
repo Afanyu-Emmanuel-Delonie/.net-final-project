@@ -7,6 +7,7 @@ import { AdminNavigation } from "@/components/staff/AdminNavigation";
 import { RegistrationsApi } from "@/lib/api/registrations";
 import { WindowsApi } from "@/lib/api/windows";
 import { TransfersApi, TransferApprovalRow } from "@/lib/api/transfers";
+import { DocumentsApi } from "@/lib/api/documents";
 import { ApiError } from "@/lib/api/client";
 import { PlayerRegistration } from "@/types";
 import { IconCheck, IconChevronLeft, IconChevronRight, IconSearch, IconX } from "@/components/staff/icons";
@@ -235,6 +236,15 @@ function ApprovalsContent() {
   const [rejectTarget, setRejectTarget] = useState<{ kind: "player" | "transfer"; id: string; name: string } | null>(null);
   const [rejectReason, setRejectReason] = useState("");
 
+  const handleOpenDocument = async (registrationId: string, documentId: string, label: string) => {
+    setActionError(null);
+    try {
+      await DocumentsApi.openRegistrationDocument(registrationId, documentId);
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : `Could not open the ${label.toLowerCase()} document.`);
+    }
+  };
+
   const handleApprovePlayer = async (id: string) => {
     setActionError(null);
     try {
@@ -443,18 +453,29 @@ function ApprovalsContent() {
                       </td>
                       <td>
                         <div className="d-flex flex-column gap-1 small">
-                          <span className={`d-inline-flex align-items-center gap-1 ${r.hasContract ? "text-success" : "text-danger"}`}>
-                            {r.hasContract ? <IconCheck size={14} /> : <IconX size={14} />}
-                            {r.hasContract ? "Contract" : "No contract"}
-                          </span>
-                          <span className={`d-inline-flex align-items-center gap-1 ${r.hasMedical ? "text-success" : "text-danger"}`}>
-                            {r.hasMedical ? <IconCheck size={14} /> : <IconX size={14} />}
-                            {r.hasMedical ? "Medical" : "No medical"}
-                          </span>
-                          <span className={`d-inline-flex align-items-center gap-1 ${r.hasInsurance ? "text-success" : "text-danger"}`}>
-                            {r.hasInsurance ? <IconCheck size={14} /> : <IconX size={14} />}
-                            {r.hasInsurance ? "Insurance" : "No insurance"}
-                          </span>
+                          {([
+                            ["Contract", r.hasContract, r.contractDocumentId],
+                            ["Medical", r.hasMedical, r.medicalDocumentId],
+                            ["Insurance", r.hasInsurance, r.insuranceDocumentId],
+                          ] as const).map(([label, present, docId]) =>
+                            present && docId ? (
+                              <button
+                                key={label}
+                                type="button"
+                                className="btn btn-link p-0 d-inline-flex align-items-center gap-1 text-success"
+                                style={{ fontSize: "inherit", textDecoration: "underline" }}
+                                onClick={() => handleOpenDocument(r.id, docId, label)}
+                              >
+                                <IconCheck size={14} />
+                                {label}
+                              </button>
+                            ) : (
+                              <span key={label} className="d-inline-flex align-items-center gap-1 text-danger">
+                                <IconX size={14} />
+                                No {label.toLowerCase()}
+                              </span>
+                            ),
+                          )}
                         </div>
                       </td>
                       <td>

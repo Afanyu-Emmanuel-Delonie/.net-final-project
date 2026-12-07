@@ -6,10 +6,12 @@ the federation, clubs, league office, and referee managers.
 
 The project has two parts:
 
-- **`frontend/`** — the public site and role-based workspaces (Next.js). Built out with demo
-  data; not yet wired to the backend API.
-- **`backend/`** — the REST API (ASP.NET Core). Fully implemented and live-tested against a
-  local database; see [Backend & git](#backend--git) for why it isn't tracked in this repo.
+- **`frontend/`** — the public site and role-based workspaces (Next.js), integrated with the
+  backend through typed HTTP wrappers in `frontend/lib/api/*`. Authentication in
+  `frontend/lib/auth/AuthContext.tsx` and `tokenStore.ts` handles JWT access/refresh tokens;
+  `frontend/lib/api/client.ts` refreshes expired access tokens automatically.
+- **`backend/`** — the ASP.NET Core REST API. Both the frontend and backend are tracked in
+  this single repository.
 
 ## Screenshots
 
@@ -62,9 +64,18 @@ than re-checked in every controller.
 **Running it locally:**
 
 1. `cd backend`
-2. Set a connection string and a JWT signing key — either edit
-   `appsettings.Development.json` or use `dotnet user-secrets`. For local development,
+2. Set a connection string, JWT signing key, and a base64-encoded 32-byte TOTP encryption key —
+   either edit `appsettings.Development.json` or use `dotnet user-secrets`. Keep the TOTP key
+   stable; changing it makes already-enrolled authenticator seeds unreadable. For local development,
    SQL Server LocalDB works out of the box:
+
+   To create a local TOTP key, run this from PowerShell in `backend/`:
+   ```powershell
+   dotnet user-secrets init
+   $totpKey = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+   dotnet user-secrets set "Totp:EncryptionKey" $totpKey
+   ```
+
    ```
    Server=(localdb)\MSSQLLocalDB;Database=FFMS_Dev;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True
    ```
@@ -79,6 +90,11 @@ Email is disabled by default (`Smtp:Enabled: false`): outgoing mail is logged to
 instead of sent, so OTPs and invite links are readable there without needing real SMTP
 credentials. Set `Smtp:Enabled: true` and fill in the SMTP section to send real email.
 
+Authenticator MFA is enabled at first sign-in: the API issues a restricted enrollment session,
+then requires an authenticator app code to complete setup. Future sign-ins require both the
+password and a fresh six-digit TOTP code. The email OTP endpoints remain for email verification
+and password reset only.
+
 ## Frontend
 
 **Stack:** Next.js 15, React 19, Tailwind CSS.
@@ -90,13 +106,37 @@ credentials. Set `Smtp:Enabled: true` and fill in the SMTP section to send real 
 3. `npm run dev` — serves at `http://localhost:3000` (falls back to the next free port if
    that one's taken).
 
-The frontend currently renders every workspace (public site, League, Admin, Club, Referee
-Manager) from in-repo demo data in `lib/services/*`. It isn't calling the backend API yet —
-that wiring is the next step once the two are connected.
+Role-based workspaces use the API integrations in `lib/api/*` for live data; selected public
+site content and presentation components continue to use local demo data.
 
-## Backend & git
+## Running tests
 
-The `backend/` folder is intentionally excluded from this repository's git history (see
-`.gitignore`) and is being handed to a teammate to add to version control separately. The
-files are untouched on disk — only git's tracking of them was removed — so cloning this repo
-alone won't include `backend/`; it's shared alongside this repo as a plain folder instead.
+Run `dotnet test backend/backend.slnx` from the repository root. Integration tests use EF Core's
+in-memory provider; they do not need the development SQL Server database.
+
+## Demo accounts
+
+The seeded demo accounts shown on the login page use the synthetic local password
+`ChangeMe123!` and the `@ffms.local` addresses displayed there. First sign-in requires MFA
+enrollment. Change these credentials and do not use them in a deployed environment.
+
+## CI
+
+Backend CI is defined in [backend-ci.yml](.github/workflows/backend-ci.yml) and runs restore,
+build, and tests on pushes and pull requests affecting `backend/`.
+Frontend lint and production build run through [frontend-ci.yml](.github/workflows/frontend-ci.yml).
+Open the project's [GitHub Actions tab](https://github.com/Afanyu-Emmanuel-Delonie/.net-final-project/actions)
+to view runs.
+
+## Performance evidence
+
+See [backend load-test instructions](backend/loadtests/README.md) and
+[frontend performance instructions](frontend/perftests/README.md). Result folders identify the
+required baseline and after reports. Deployment is already complete, but this workspace has no
+deployed API URL or access token for the authenticated load test, and k6/Lighthouse are not
+installed, so measured before/after results are still pending.
+
+## Team contribution notes
+
+See [docs/contribution-summary.md](docs/contribution-summary.md) for a Git-history-based
+contribution record. It flags identity and review details that still need team confirmation.
