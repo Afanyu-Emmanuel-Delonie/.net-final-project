@@ -6,6 +6,7 @@ import { AdminNavigation } from "@/components/staff/AdminNavigation";
 import { useAdminWorkspace } from "@/lib/hooks/useAdminWorkspace";
 import { UsersApi } from "@/lib/api/users";
 import { ClubsApi, ClubProfile } from "@/lib/api/clubs";
+import { AccessRequestsApi, AccessRequestResponse } from "@/lib/api/accessRequests";
 import { ApiError } from "@/lib/api/client";
 import { AdminUser } from "@/types";
 import { IconUserPlus } from "@/components/staff/icons";
@@ -45,6 +46,55 @@ export default function UsersPage() {
   const [inviting, setInviting]     = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<AdminUser | null>(null);
   const [deleting, setDeleting]     = useState(false);
+
+  const [accessRequests, setAccessRequests] = useState<AccessRequestResponse[]>([]);
+  const [requestsError, setRequestsError] = useState<string | null>(null);
+  const [decidingId, setDecidingId] = useState<string | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<AccessRequestResponse | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
+
+  const loadAccessRequests = async () => {
+    try {
+      setAccessRequests(await AccessRequestsApi.list());
+    } catch (err) {
+      setRequestsError(err instanceof ApiError ? err.message : "Could not load access requests.");
+    }
+  };
+
+  useEffect(() => {
+    loadAccessRequests();
+  }, []);
+
+  const handleApproveRequest = async (id: string) => {
+    setDecidingId(id);
+    setRequestsError(null);
+    try {
+      await AccessRequestsApi.decide(id, "Approved");
+      await Promise.all([loadAccessRequests(), reload()]);
+    } catch (err) {
+      setRequestsError(err instanceof ApiError ? err.message : "Could not approve this request.");
+    } finally {
+      setDecidingId(null);
+    }
+  };
+
+  const confirmRejectRequest = async () => {
+    if (!rejectTarget || !rejectReason.trim()) return;
+    setDecidingId(rejectTarget.id);
+    setRequestsError(null);
+    try {
+      await AccessRequestsApi.decide(rejectTarget.id, "Rejected", rejectReason.trim());
+      await loadAccessRequests();
+      setRejectTarget(null);
+      setRejectReason("");
+    } catch (err) {
+      setRequestsError(err instanceof ApiError ? err.message : "Could not reject this request.");
+    } finally {
+      setDecidingId(null);
+    }
+  };
+
+  const pendingRequests = accessRequests.filter((r) => r.status === "Pending");
 
   useEffect(() => {
     if (loading || error) return;
@@ -143,6 +193,85 @@ export default function UsersPage() {
         ))}
       </div>
 
+      {/* Pending access requests */}
+      <section className="staff-card mb-4">
+        <div className="staff-card__header">
+          <h3>Access requests</h3>
+          <span className="staff-help">{pendingRequests.length} pending</span>
+        </div>
+        {requestsError && <div className="alert alert-danger py-2 small m-3 mb-0">{requestsError}</div>}
+        <div className="staff-table-wrap">
+          <table className="table staff-table">
+            <thead>
+              <tr>
+                <th scope="col">Requester</th>
+                <th scope="col">Requested role</th>
+                <th scope="col">Submitted</th>
+                <th scope="col"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {pendingRequests.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="text-center py-4 text-muted">
+                    No pending access requests.
+                  </td>
+                </tr>
+              ) : (
+                pendingRequests.map((r) => (
+                  <tr key={r.id}>
+                    <th scope="row">
+                      <span className="club-cell">
+                        <span className="person-avatar" aria-hidden="true">{initials(r.fullName)}</span>
+                        <span>
+                          <span style={{ display: "block", fontWeight: 600 }}>{r.fullName}</span>
+                          <span style={{ display: "block", fontSize: "var(--ffms-text-xs)", color: "var(--ffms-muted)", fontWeight: 400 }}>{r.email}</span>
+                        </span>
+                      </span>
+                    </th>
+                    <td>
+                      {ROLE_META[r.requestedRole]?.label ?? r.requestedRole}
+                      {r.clubName ? ` · ${r.clubName}` : ""}
+                      {r.message && (
+                        <div className="text-muted small" title={r.message}>
+                          {r.message}
+                        </div>
+                      )}
+                    </td>
+                    <td>{new Date(r.submittedAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}</td>
+                    <td>
+                      <div style={{ display: "flex", gap: ".5rem" }}>
+                        <button
+                          type="button"
+                          className="btn-ffms btn-ffms-green"
+                          style={{ minHeight: 34, fontSize: ".8rem", padding: "0 .85rem" }}
+                          disabled={decidingId === r.id}
+                          onClick={() => handleApproveRequest(r.id)}
+                        >
+                          {decidingId === r.id ? "Approving…" : "Approve"}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-ffms btn-ffms-outline"
+                          style={{ minHeight: 34, fontSize: ".8rem", padding: "0 .85rem" }}
+                          disabled={decidingId === r.id}
+                          onClick={() => {
+                            setRejectTarget(r);
+                            setRejectReason("");
+                          }}
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       {/* Full-width users table */}
       <section className="staff-card">
         <div className="staff-card__header">
@@ -202,6 +331,43 @@ export default function UsersPage() {
           </table>
         </div>
       </section>
+
+      {/* Reject access-request modal */}
+      {rejectTarget && (
+        <div className="staff-modal-backdrop" onClick={() => setRejectTarget(null)}>
+          <div
+            className="staff-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reject-request-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 id="reject-request-title">Reject {rejectTarget.fullName}&apos;s request</h3>
+            <p className="text-muted small">Enter a reason for this rejection. It will be emailed to the requester.</p>
+            <textarea
+              className="form-control"
+              rows={3}
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              placeholder="e.g. Could not verify your affiliation with this club"
+              autoFocus
+            />
+            <div className="staff-modal__actions">
+              <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setRejectTarget(null)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-danger"
+                disabled={!rejectReason.trim() || decidingId === rejectTarget.id}
+                onClick={confirmRejectRequest}
+              >
+                Reject
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Invite modal */}
       {showInvite && (

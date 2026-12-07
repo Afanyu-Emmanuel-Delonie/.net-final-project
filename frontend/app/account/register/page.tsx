@@ -1,23 +1,55 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { AuthVisual } from "@/components/AuthVisual";
-import { CLUB_NAMES } from "@/lib/brand";
-import { PasswordInput } from "@/components/PasswordInput";
+import { AccessRequestsApi, SelfRequestableRole } from "@/lib/api/accessRequests";
+import { ClubsApi, ClubProfile } from "@/lib/api/clubs";
+import { ApiError } from "@/lib/api/client";
+
+const ROLE_OPTIONS: { value: SelfRequestableRole; label: string }[] = [
+  { value: "League", label: "Rwanda Premier League staff" },
+  { value: "Club", label: "Club staff" },
+  { value: "RefereeManager", label: "Referee manager" },
+  { value: "Staff", label: "FERWAFA operations staff" },
+];
 
 export default function RegisterPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState("");
-  const [club, setClub] = useState("");
-  const [password, setPassword] = useState("");
-  const [passwordConfirm, setPasswordConfirm] = useState("");
+  const [role, setRole] = useState<SelfRequestableRole | "">("");
+  const [clubId, setClubId] = useState("");
+  const [clubs, setClubs] = useState<ClubProfile[]>([]);
+  const [message, setMessage] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  useEffect(() => {
+    if (role === "Club" && clubs.length === 0) {
+      ClubsApi.list().then(setClubs).catch(() => setClubs([]));
+    }
+  }, [role, clubs.length]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitted(true);
+    if (!role) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      await AccessRequestsApi.submit({
+        fullName: name,
+        email,
+        requestedRole: role,
+        clubId: role === "Club" ? clubId : null,
+        message: message.trim() || undefined,
+      });
+      setSubmitted(true);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not submit your request. Try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -55,6 +87,12 @@ export default function RegisterPage() {
             </div>
           ) : (
             <form onSubmit={handleSubmit}>
+              {error && (
+                <div className="alert alert-danger py-2 small" role="alert">
+                  {error}
+                </div>
+              )}
+
               <div className="form-field">
                 <label htmlFor="reg-name">Full name</label>
                 <input
@@ -86,30 +124,31 @@ export default function RegisterPage() {
                 <select
                   id="reg-role"
                   value={role}
-                  onChange={(e) => setRole(e.target.value)}
+                  onChange={(e) => setRole(e.target.value as SelfRequestableRole)}
                   required
                 >
                   <option value="">Select a role</option>
-                  <option value="federation">FERWAFA staff</option>
-                  <option value="league">Rwanda Premier League staff</option>
-                  <option value="club">Club staff</option>
-                  <option value="referee">Referee</option>
+                  {ROLE_OPTIONS.map((r) => (
+                    <option key={r.value} value={r.value}>
+                      {r.label}
+                    </option>
+                  ))}
                 </select>
               </div>
 
-              {role === "club" && (
+              {role === "Club" && (
                 <div className="form-field">
                   <label htmlFor="reg-club">Club</label>
                   <select
                     id="reg-club"
-                    value={club}
-                    onChange={(e) => setClub(e.target.value)}
+                    value={clubId}
+                    onChange={(e) => setClubId(e.target.value)}
                     required
                   >
                     <option value="">Select a club</option>
-                    {Object.values(CLUB_NAMES).map((clubName) => (
-                      <option key={clubName} value={clubName}>
-                        {clubName}
+                    {clubs.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
                       </option>
                     ))}
                   </select>
@@ -117,38 +156,25 @@ export default function RegisterPage() {
               )}
 
               <div className="form-field">
-                <label htmlFor="reg-pass">Password</label>
-                <PasswordInput
-                  id="reg-pass"
-                  autoComplete="new-password"
-                  placeholder="At least 8 characters"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  minLength={8}
-                  required
+                <label htmlFor="reg-message">Anything else? (optional)</label>
+                <textarea
+                  id="reg-message"
+                  rows={3}
+                  placeholder="e.g. which club or department you work with"
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
                 />
               </div>
 
-              <div className="form-field">
-                <label htmlFor="reg-pass2">Confirm password</label>
-                <PasswordInput
-                  id="reg-pass2"
-                  autoComplete="new-password"
-                  placeholder="Re-enter your password"
-                  value={passwordConfirm}
-                  onChange={(e) => setPasswordConfirm(e.target.value)}
-                  required
-                />
-              </div>
-
-              <button type="submit" className="btn-ffms btn-ffms-green auth-submit">
-                Create account
+              <button type="submit" className="btn-ffms btn-ffms-green auth-submit" disabled={submitting}>
+                {submitting ? "Submitting…" : "Submit request"}
               </button>
             </form>
           )}
 
           <p className="auth-note">
             Your account needs approval from FERWAFA before you can sign in. This usually takes one working day.
+            Once approved, you&apos;ll receive a temporary password by email.
           </p>
           <p className="auth-switch">
             Already have an account? <Link href="/account/login">Sign in</Link>

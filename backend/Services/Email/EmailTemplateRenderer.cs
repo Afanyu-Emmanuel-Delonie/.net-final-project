@@ -113,6 +113,21 @@ public class EmailTemplateRenderer : IEmailTemplateRenderer
                 <p>This is a confirmation that your FFMS account password was just changed. If this wasn't you, contact an administrator immediately.</p>
                 """),
 
+            EmailTemplateKeys.AccessRequestReceived => (
+                "Your FFMS access request was received",
+                $"""
+                <p>Hi {S("displayName")},</p>
+                <p>Your request for FFMS access has been received and is pending review. You'll receive an email once a decision is made.</p>
+                """),
+
+            EmailTemplateKeys.AccessRequestRejected => (
+                "Your FFMS access request was declined",
+                $"""
+                <p>Hi {S("displayName")},</p>
+                <p>Your request for FFMS access was <strong>declined</strong>.</p>
+                <p>Reason: {S("rejectionReason")}</p>
+                """),
+
             _ => throw new ArgumentOutOfRangeException(nameof(templateKey), templateKey, "Unknown email template key"),
         };
     }

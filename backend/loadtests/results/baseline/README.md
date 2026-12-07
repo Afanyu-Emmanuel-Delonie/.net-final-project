@@ -1,0 +1,1 @@
+Baseline results are pending a seeded API host, authorized token, and k6 runtime. See `backend/loadtests/README.md` for the repeatable 10-VU, 60-second run. No synthetic performance figures are presented as measurements.

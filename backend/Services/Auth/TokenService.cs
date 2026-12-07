@@ -34,6 +34,11 @@ public class TokenService : ITokenService
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
         };
 
+        if (!user.TotpEnabled)
+        {
+            claims.Add(new Claim("mfa_enrollment_required", "true"));
+        }
+
         // Single-role system: one role per user, matching the five nav components.
         var role = roles.FirstOrDefault();
         if (role is not null)

@@ -1,0 +1,38 @@
+services:
+  - type: web
+    name: ffms-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free
+    autoDeployTrigger: "off"
+    healthCheckPath: /api/health
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: ConnectionStrings__Default
+        sync: false
+      - key: Jwt__Issuer
+        value: ffms-api
+      - key: Jwt__Audience
+        value: ffms-clients
+      - key: Jwt__SigningKey
+        sync: false
+      - key: Totp__EncryptionKey
+        sync: false
+      - key: Seed__AdminEmail
+        sync: false
+      - key: Seed__AdminPassword
+        sync: false
+      - key: Smtp__Enabled
+        value: "true"
+      - key: Smtp__Host
+        sync: false
+      - key: Smtp__Port
+        value: "2525"
+      - key: Smtp__Username
+        sync: false
+      - key: Smtp__Password
+        sync: false
+      - key: Smtp__FromEmail
+        sync: false

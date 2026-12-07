@@ -24,9 +24,17 @@ public class CompetitionController : ControllerBase
     public async Task<ActionResult<List<StandingRow>>> Standings(Guid seasonId, CancellationToken ct)
     {
         var played = await _db.Matches
-            .Include(m => m.HomeClub)
-            .Include(m => m.AwayClub)
+            .AsNoTracking()
             .Where(m => m.SeasonId == seasonId && m.Status == MatchStatus.Played)
+            .Select(m => new
+            {
+                m.HomeClubId,
+                HomeClubName = m.HomeClub!.Name,
+                m.AwayClubId,
+                AwayClubName = m.AwayClub!.Name,
+                m.HomeScore,
+                m.AwayScore,
+            })
             .ToListAsync(ct);
 
         var rows = new Dictionary<Guid, StandingAccumulator>();
@@ -49,8 +57,8 @@ public class CompetitionController : ControllerBase
 
         foreach (var m in played)
         {
-            Accumulate(m.HomeClubId, m.HomeClub?.Name ?? string.Empty, m.HomeScore!.Value, m.AwayScore!.Value);
-            Accumulate(m.AwayClubId, m.AwayClub?.Name ?? string.Empty, m.AwayScore!.Value, m.HomeScore!.Value);
+            Accumulate(m.HomeClubId, m.HomeClubName, m.HomeScore!.Value, m.AwayScore!.Value);
+            Accumulate(m.AwayClubId, m.AwayClubName, m.AwayScore!.Value, m.HomeScore!.Value);
         }
 
         var table = rows.Values
