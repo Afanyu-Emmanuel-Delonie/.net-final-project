@@ -183,7 +183,7 @@ public class MatchesController : ControllerBase
         return Ok((await ToResponsesAsync([full], ct)).Single());
     }
 
-    private IQueryable<Match> Query() => _db.Matches.Include(m => m.HomeClub).Include(m => m.AwayClub);
+    private IQueryable<Match> Query() => _db.Matches.AsNoTracking().Include(m => m.HomeClub).Include(m => m.AwayClub);
 
     private async Task<List<MatchResponse>> ToResponsesAsync(List<Match> matches, CancellationToken ct)
     {

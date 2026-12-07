@@ -23,14 +23,14 @@ public class RefereesController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<List<RefereeResponse>>> List(CancellationToken ct)
     {
-        var referees = await _db.Referees.OrderBy(r => r.LastName).ToListAsync(ct);
+        var referees = await _db.Referees.AsNoTracking().OrderBy(r => r.LastName).ToListAsync(ct);
         return Ok(referees.Select(ToResponse));
     }
 
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<RefereeResponse>> Get(Guid id, CancellationToken ct)
     {
-        var referee = await _db.Referees.FirstOrDefaultAsync(r => r.Id == id, ct);
+        var referee = await _db.Referees.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, ct);
         if (referee is null) return NotFound();
         return Ok(ToResponse(referee));
     }

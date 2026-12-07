@@ -39,7 +39,7 @@ public class LicensesController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<List<LicenseResponse>>> List(CancellationToken ct)
     {
-        var licenses = await _db.ClubLicenses.Include(l => l.Club).OrderByDescending(l => l.SubmittedAt).ToListAsync(ct);
+        var licenses = await _db.ClubLicenses.AsNoTracking().Include(l => l.Club).OrderByDescending(l => l.SubmittedAt).ToListAsync(ct);
         return Ok(licenses.Select(l => ToResponse(l)));
     }
 
@@ -47,7 +47,7 @@ public class LicensesController : ControllerBase
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<LicenseResponse>> Get(Guid id, CancellationToken ct)
     {
-        var license = await _db.ClubLicenses.Include(l => l.Club).FirstOrDefaultAsync(l => l.Id == id, ct);
+        var license = await _db.ClubLicenses.AsNoTracking().Include(l => l.Club).FirstOrDefaultAsync(l => l.Id == id, ct);
         if (license is null) return NotFound();
         return Ok(ToResponse(license));
     }

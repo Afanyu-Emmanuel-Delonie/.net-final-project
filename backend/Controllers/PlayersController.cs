@@ -35,7 +35,7 @@ public class PlayersController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<List<PlayerResponse>>> List(CancellationToken ct)
     {
-        IQueryable<Player> query = _db.Players;
+        IQueryable<Player> query = _db.Players.AsNoTracking();
 
         if (_currentUser.Role == Roles.Club)
         {
@@ -79,7 +79,7 @@ public class PlayersController : ControllerBase
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<PlayerResponse>> Get(Guid id, CancellationToken ct)
     {
-        var player = await _db.Players.FirstOrDefaultAsync(p => p.Id == id, ct);
+        var player = await _db.Players.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, ct);
         if (player is null) return NotFound();
 
         if (_currentUser.Role == Roles.Club)

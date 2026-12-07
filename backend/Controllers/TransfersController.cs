@@ -217,6 +217,7 @@ public class TransfersController : ControllerBase
     }
 
     private IQueryable<Transfer> Query() => _db.Transfers
+        .AsNoTracking()
         .Include(t => t.Player)
         .Include(t => t.FromClub)
         .Include(t => t.ToClub);

@@ -23,7 +23,7 @@ public class RegistrationWindowsController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<List<WindowResponse>>> List(CancellationToken ct)
     {
-        var windows = await _db.RegistrationWindows.OrderByDescending(w => w.OpensAt).ToListAsync(ct);
+        var windows = await _db.RegistrationWindows.AsNoTracking().OrderByDescending(w => w.OpensAt).ToListAsync(ct);
         var now = DateTime.UtcNow;
         return Ok(windows.Select(w => ToResponse(w, now)));
     }

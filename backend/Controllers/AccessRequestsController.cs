@@ -104,8 +104,8 @@ public class AccessRequestsController : ControllerBase
     [Authorize(Roles = Roles.Admin)]
     public async Task<ActionResult<List<AccessRequestResponse>>> List(CancellationToken ct)
     {
-        var requests = await _db.AccessRequests.OrderByDescending(r => r.SubmittedAt).ToListAsync(ct);
-        var clubNames = await _db.Clubs.ToDictionaryAsync(c => c.Id, c => c.Name, ct);
+        var requests = await _db.AccessRequests.AsNoTracking().OrderByDescending(r => r.SubmittedAt).ToListAsync(ct);
+        var clubNames = await _db.Clubs.AsNoTracking().ToDictionaryAsync(c => c.Id, c => c.Name, ct);
         return Ok(requests.Select(r => ToResponse(r, clubNames)).ToList());
     }
 
@@ -114,7 +114,7 @@ public class AccessRequestsController : ControllerBase
     [Authorize(Roles = Roles.Admin)]
     public async Task<ActionResult<AccessRequestResponse>> Get(Guid id, CancellationToken ct)
     {
-        var request = await _db.AccessRequests.FirstOrDefaultAsync(r => r.Id == id, ct);
+        var request = await _db.AccessRequests.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, ct);
         if (request is null) return NotFound();
         return Ok(await ToResponseAsync(request, ct));
     }

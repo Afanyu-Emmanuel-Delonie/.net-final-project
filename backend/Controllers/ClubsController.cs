@@ -27,7 +27,7 @@ public class ClubsController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<List<ClubResponse>>> List(CancellationToken ct)
     {
-        var clubs = await _db.Clubs.OrderBy(c => c.Name).ToListAsync(ct);
+        var clubs = await _db.Clubs.AsNoTracking().OrderBy(c => c.Name).ToListAsync(ct);
         return Ok(clubs.Select(ToResponse));
     }
 

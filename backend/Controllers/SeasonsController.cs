@@ -22,7 +22,7 @@ public class SeasonsController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<List<SeasonResponse>>> List(CancellationToken ct)
     {
-        var seasons = await _db.Seasons.OrderByDescending(s => s.StartDate).ToListAsync(ct);
+        var seasons = await _db.Seasons.AsNoTracking().OrderByDescending(s => s.StartDate).ToListAsync(ct);
         return Ok(seasons.Select(ToResponse));
     }
 

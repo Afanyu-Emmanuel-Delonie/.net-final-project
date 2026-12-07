@@ -323,6 +323,7 @@ public class RegistrationsController : ControllerBase
     }
 
     private IQueryable<PlayerRegistration> Query() => _db.PlayerRegistrations
+        .AsNoTracking()
         .Include(r => r.Player)
         .Include(r => r.Club);
 

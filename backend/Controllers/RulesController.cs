@@ -26,7 +26,7 @@ public class RulesController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<List<RuleResponse>>> List(CancellationToken ct)
     {
-        var rules = await _db.LeagueRules.OrderBy(r => r.Label).ToListAsync(ct);
+        var rules = await _db.LeagueRules.AsNoTracking().OrderBy(r => r.Label).ToListAsync(ct);
         return Ok(rules.Select(ToResponse));
     }
 

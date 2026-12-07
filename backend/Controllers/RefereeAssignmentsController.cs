@@ -27,6 +27,7 @@ public class RefereeAssignmentsController : ControllerBase
     public async Task<ActionResult<List<AssignmentResponse>>> List(Guid matchId, CancellationToken ct)
     {
         var assignments = await _db.RefereeAssignments
+            .AsNoTracking()
             .Include(a => a.Referee)
             .Where(a => a.MatchId == matchId)
             .OrderBy(a => a.Role)
